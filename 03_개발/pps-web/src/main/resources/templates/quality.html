@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: pagehead('데이터 품질')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('quality')}"></aside>
+<main id="main"><h1>데이터 품질</h1>
+  <p class="mute">업종 DB를 점검하는 읽기 전용 화면입니다. 정리는 변경 요청서(삭제·수정·관계 삭제)로 합니다. 건수가 많은 항목은 원본 데이터의 특성일 수 있습니다.</p>
+  <section class="panel" th:each="c : ${checks}" th:attr="aria-labelledby='q-' + ${c.id}">
+    <div class="row"><h2 th:id="'q-' + ${c.id}" th:text="${c.id + ' ' + c.title}"></h2>
+      <span class="badge" th:classappend="${c.count == 0} ? 'st-ACTIVE' : 'st-SUBMITTED'" th:text="${c.count == 0} ? '이상 없음' : ${#numbers.formatInteger(c.count,1,'COMMA')} + '건'"></span></div>
+    <p class="mute" th:text="${c.help}"></p>
+    <div class="tw" th:unless="${#lists.isEmpty(c.sample)}"><table>
+      <thead><tr><th th:each="k : ${c.sample[0].keySet()}" th:text="${k}"></th></tr></thead>
+      <tbody><tr th:each="row : ${c.sample}"><td th:each="v : ${row.values()}" th:text="${v}"></td></tr></tbody></table>
+      <p class="mute pad-x" th:if="${c.count > #lists.size(c.sample)}" th:text="'처음 ' + ${#lists.size(c.sample)} + '건만 표시'"></p></div>
+  </section>
+  <section class="panel" aria-labelledby="qc"><h2 id="qc">분류별 업종 수</h2>
+    <div class="tw"><table><thead><tr><th>분류코드</th><th>분류명</th><th>활성</th><th>삭제</th></tr></thead>
+      <tbody><tr th:each="r : ${byClass}"><td th:text="${r.code}"></td><td><a th:href="@{/industries(classificationCode=${r.code})}" th:text="${r.name}"></a></td><td th:text="${r.active}"></td><td th:text="${r.deleted}"></td></tr></tbody></table></div></section>
+</main></body></html>

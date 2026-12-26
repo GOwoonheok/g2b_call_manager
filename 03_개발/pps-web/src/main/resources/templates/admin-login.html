@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: pagehead('관리자 로그인')}"></head>
+<body>
+<main class="auth" id="main">
+  <section class="auth-brand" aria-label="관리자 영역">
+    <h1>관리자 영역</h1>
+    <p>LLM·법제처 연계, 키워드·AI 지침, 사용자 관리는 관리자만 다룹니다. 관리자 아이디와 비밀번호만 입력하면 바로 들어갑니다(30분 동안 유지).</p>
+  </section>
+  <section class="auth-card"><div class="panel">
+    <h2>관리자 로그인</h2>
+    <div th:replace="~{layout :: flash}"></div>
+    <form th:action="@{/admin/login}" method="post">
+      <input type="hidden" name="next" th:value="${next}">
+      <p><label for="u">아이디</label><input id="u" name="username" type="text" autocomplete="username" required autofocus></p>
+      <p><label for="p">비밀번호</label><input id="p" name="password" type="password" autocomplete="current-password" required></p>
+      <button type="submit">관리자 영역 열기</button> <a class="btn sec" th:href="@{/}">돌아가기</a>
+    </form></div></section>
+</main></body></html>

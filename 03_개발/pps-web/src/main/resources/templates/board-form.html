@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: pagehead('글쓰기')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('board')}"></aside>
+<main id="main">
+  <p><a th:href="@{/board}">← 게시판</a></p>
+  <h1 th:text="${id == null} ? '글쓰기' : '글 고치기'"></h1>
+  <div class="msg err" role="alert" th:if="${error}" th:text="${error}"></div>
+  <form class="panel" method="post" th:action="${id == null} ? @{/board} : @{/board/{i}(i=${id})}">
+    <p><label for="k">구분</label><select id="k" name="kind">
+      <option th:each="k : ${kinds}" th:if="${k.key != 'NOTICE' or admin}" th:value="${k.key}" th:text="${k.value}" th:selected="${k.key == f['kind']}"></option></select></p>
+    <p><label for="t">제목</label><input id="t" name="title" type="text" required maxlength="200" th:value="${f['title']}"></p>
+    <p><label for="b">내용</label><textarea id="b" name="body" rows="12" required maxlength="20000" th:text="${f['body']}"></textarea></p>
+    <p th:if="${admin}"><label><input type="checkbox" name="pinned" th:checked="${f['pinned']}"> 목록 맨 위에 고정</label></p>
+    <p class="hint">개인정보나 인증값은 적지 마세요. 게시판은 로그인하지 않은 사용자도 읽습니다.</p>
+    <div class="actions"><button type="submit">저장</button><a class="btn sec" th:href="@{/board}">취소</a></div>
+  </form>
+</main></body></html>

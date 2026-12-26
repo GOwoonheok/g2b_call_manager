@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('공지·게시판')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('board')}"></aside>
+<main id="main">
+  <div class="row"><h1>공지·게시판</h1>
+    <a class="btn" sec:authorize="hasAnyRole('REVIEWER','APPROVER','AGENT','AGENCY_ADMIN','ADMIN')" th:href="@{/board/new}">글쓰기</a></div>
+  <div th:replace="~{layout :: flash}"></div>
+  <div class="chips mb">
+    <a class="chip" th:href="@{/board}" th:classappend="${kind == ''} ? 'on' : ''">전체</a>
+    <a class="chip" th:each="k : ${kinds}" th:href="@{/board(kind=${k.key})}" th:classappend="${kind == k.key} ? 'on' : ''" th:text="${k.value}"></a>
+  </div>
+  <p class="mute">총 <strong th:text="${total}">0</strong>건</p>
+  <div class="tw"><table><caption class="skip">게시글 목록</caption>
+    <thead><tr><th>구분</th><th>제목</th><th>작성자</th><th>작성일</th></tr></thead><tbody>
+    <tr th:each="p : ${posts}"><td><span class="badge" th:classappend="${p.kind=='NOTICE'} ? 'st-SUBMITTED' : ''" th:text="${kinds[p.kind]}"></span></td>
+      <td><span class="badge st-ACTIVE" th:if="${p.pinned}">고정</span> <a th:href="@{/board/{i}(i=${p.id})}" th:text="${p.title}"></a></td>
+      <td th:text="${p.created_by}"></td><td th:text="${#dates.format(p.created_at, 'yyyy-MM-dd')}"></td></tr>
+    <tr th:if="${#lists.isEmpty(posts)}"><td colspan="4" class="mute">등록된 글이 없습니다.</td></tr>
+  </tbody></table></div>
+  <nav class="pager" aria-label="쪽 이동" th:if="${pages > 1}">
+    <a th:if="${page > 1}" th:href="@{/board(kind=${kind},page=${page - 1})}">이전</a>
+    <span class="cur" th:text="${page} + ' / ' + ${pages}"></span>
+    <a th:if="${page < pages}" th:href="@{/board(kind=${kind},page=${page + 1})}">다음</a>
+  </nav>
+</main></body></html>

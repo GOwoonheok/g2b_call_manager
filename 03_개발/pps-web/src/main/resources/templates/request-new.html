@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: pagehead('새 변경 요청')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('requests')}"></aside>
+<main id="main">
+  <p><a th:href="@{/requests}">← 변경 요청</a></p>
+  <h1>새 변경 요청</h1>
+  <div th:replace="~{layout :: flash}"></div>
+  <form class="panel" method="get" th:action="@{/requests/new}" aria-label="유형 선택" th:unless="${edit != null}">
+    <div class="row"><div><label for="ty">요청 유형</label><select id="ty" name="type">
+      <option value="SUBDIVIDE" th:selected="${type=='SUBDIVIDE'}">업종 세분화(새 코드 신설)</option>
+      <option value="DELETE" th:selected="${type=='DELETE'}">업종 삭제</option><option value="RESTORE" th:selected="${type=='RESTORE'}">삭제 업종 복원</option>
+      <option value="REL_ADD" th:selected="${type=='REL_ADD'}">제한·허용 관계 추가</option><option value="REL_DEL" th:selected="${type=='REL_DEL'}">제한·허용 관계 삭제</option></select></div>
+      <div><label for="cd">업종코드(4자리)</label><input id="cd" type="text" name="code" th:value="${code}" maxlength="4" inputmode="numeric"></div>
+      <div th:if="${type.startsWith('REL')}"><label for="cb">허용업종코드</label><input id="cb" type="text" name="codeB" th:value="${codeB}" maxlength="4" inputmode="numeric"></div>
+      <div class="end"><button class="sec" type="submit">선택 반영</button></div></div>
+  </form>
+  <form class="panel" method="post" th:action="${edit != null} ? @{/requests/{id}/update(id=${edit.id})} : @{/requests}">
+    <input type="hidden" name="type" th:value="${type}"><input type="hidden" name="code" th:value="${code}"><input type="hidden" name="codeB" th:value="${codeB}">
+    <p th:if="${cur != null}" class="mute">대상: <strong th:text="${cur.code4 + ' ' + cur.name}"></strong> (<span th:text="${cur.status}"></span>)</p>
+    <div th:if="${type=='NEW' or type=='MODIFY' or type=='SUBDIVIDE'}">
+      <p th:if="${type=='SUBDIVIDE'}"><label for="nc">새 업종코드(4자리, 필수)</label><input id="nc" type="text" name="f_new_code4" maxlength="4" inputmode="numeric" th:value="${vals != null} ? ${vals.get('new_code4')} : ''"></p>
+      <p><label for="fn">업종명<span th:if="${type=='NEW'}"> (필수)</span></label><input id="fn" type="text" name="f_name" maxlength="300" th:value="${pre.name}"></p>
+      <p><label for="fc">분류</label><select id="fc" name="f_classification_code"><option th:each="c : ${classes}" th:value="${c.code}" th:text="${c.code + ' ' + c.name}" th:selected="${c.code == pre.classification_code}"></option></select></p>
+      <p><label for="fb">근거법령</label><input id="fb" type="text" name="f_basis_law" th:value="${pre.basis_law}"></p>
+      <p><label for="fr">관련규정</label><textarea id="fr" name="f_related_rule" th:text="${pre.related_rule}"></textarea></p>
+      <p><label for="fv">유효기간</label><input id="fv" type="text" name="f_validity" th:value="${pre.validity}"></p>
+      <th:block th:each="x : ${extras}">
+        <p><label th:for="'fx' + ${x.key}" th:text="${x.label}"></label>
+          <textarea th:if="${x.long}" th:id="'fx' + ${x.key}" th:name="'f_' + ${x.key}" rows="2" th:text="${x.value}"></textarea>
+          <input th:unless="${x.long}" th:id="'fx' + ${x.key}" type="text" th:name="'f_' + ${x.key}" th:value="${x.value}"></p>
+      </th:block>
+    </div>
+    <p><label for="rs">변경 사유 (필수)</label><textarea id="rs" name="reason" required></textarea></p>
+    <p><label for="lb">법령 근거(조문 등)</label><input id="lb" type="text" name="legalBasis"></p>
+    <p><label for="ef">시행일(비우면 승인 즉시 반영)</label><input id="ef" type="date" name="effective"></p>
+    <div class="row"><button type="submit" name="submit" value="true">제출</button><button class="sec" type="submit" name="submit" value="false">임시 저장</button></div>
+  </form>
+</main></body></html>

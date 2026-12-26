@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: pagehead('이력')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('history')}"></aside>
+<main id="main"><h1>변경 이력</h1>
+  <form class="panel filters" method="get" th:action="@{/history}" role="search">
+    <div><label for="k">업종코드·업종명·상세</label><input id="k" type="text" name="keyword" th:value="${f.keyword}"></div>
+    <div><label for="fr">변경일 시작</label><input id="fr" type="date" name="from" th:value="${f.from}"></div>
+    <div><label for="to">변경일 끝</label><input id="to" type="date" name="to" th:value="${f.to}"></div>
+    <div><label>변경 유형</label><div class="checks"><label th:each="t : ${types}"><input type="checkbox" name="changeType" th:value="${t}" th:checked="${#lists.contains(sel, t)}"> <span th:text="${t}"></span></label></div></div>
+    <div class="row"><button type="submit">조회</button><a class="btn sec" th:href="@{/history}">초기화</a><a class="btn sec" th:href="@{${base.replace('/history?','/history.xlsx?')}}">엑셀(.xlsx)</a></div>
+  </form>
+  <p class="mute">총 <strong th:text="${#numbers.formatInteger(pg.total,1,'COMMA')}">0</strong>건</p>
+  <div class="tw"><table><caption class="skip">변경 이력</caption>
+    <thead><tr><th class="c-date">변경일</th><th class="c-code">코드</th><th>업종명</th><th class="c-st">유형</th><th>상세</th><th class="c-act">바로가기</th></tr></thead>
+    <tbody><tr th:each="h : ${pg.rows}"><td class="nw" th:text="${h.change_date}"></td>
+      <td class="nw"><a th:href="@{/industries/{c}(c=${h.code4})}" th:text="${h.code4}"></a></td>
+      <td><span th:text="${h.industry_name}"></span><span class="sub" th:text="${h.classification_name}"></span></td>
+      <td class="nw"><span class="badge" th:text="${h.change_type}"></span></td><td th:text="${h.change_detail}"></td>
+      <td class="nw"><a th:href="@{/industries/{c}(c=${h.code4})}">상세</a> · <a th:href="@{/graph(view='industry',q=${h.code4})}">관계</a></td></tr>
+      <tr th:if="${#lists.isEmpty(pg.rows)}"><td colspan="6" class="mute">조건에 맞는 이력이 없습니다.</td></tr></tbody></table></div>
+
+  <nav th:replace="~{layout :: pager(${pg}, ${base})}"></nav>
+</main></body></html>

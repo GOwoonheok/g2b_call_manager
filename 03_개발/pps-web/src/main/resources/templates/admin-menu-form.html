@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: pagehead('메뉴 편집')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('menu')}"></aside>
+<main id="main">
+  <p><a th:href="@{/admin/menu}">← 메뉴 관리</a></p>
+  <h1 th:text="${id == null} ? '메뉴 추가' : '메뉴 고치기'"></h1>
+  <div class="msg err" role="alert" th:if="${error}" th:text="${error}"></div>
+  <form class="panel" method="post" th:action="${id == null} ? @{/admin/menu} : @{/admin/menu/{i}(i=${id})}">
+    <div class="fgrid">
+      <div><label for="p">상위 메뉴</label><select id="p" name="parentId"><option value="">(최상위 메뉴)</option>
+        <option th:each="t : ${tops}" th:if="${id == null or t.id != id}" th:value="${t.id}" th:text="${t.title}" th:selected="${f['parent_id'] != null and f['parent_id'] == t.id}"></option></select>
+        <p class="hint">최상위 메뉴는 왼쪽 메뉴의 묶음 이름이 됩니다.</p></div>
+      <div><label for="t">메뉴 이름</label><input id="t" name="title" type="text" required maxlength="40" th:value="${f['title']}"></div>
+      <div><label for="h">주소</label><input id="h" name="href" type="text" required maxlength="300" th:value="${f['href']}">
+        <p class="hint">플랫폼 안의 화면은 <code>/work</code> 처럼 /로 시작합니다. 다른 시스템은 <code>https://…</code> 전체 주소를 적으면 새 창으로 열립니다.</p></div>
+      <div><label for="s">순서</label><input id="s" name="sortNo" type="number" min="0" max="9999" required th:value="${f['sort_no']}"><p class="hint">작은 숫자가 위에 옵니다.</p></div>
+      <div><label for="a">보이는 대상</label><select id="a" name="audience"><option th:each="x : ${aud}" th:value="${x.key}" th:text="${x.value}" th:selected="${x.key == f['audience']}"></option></select></div>
+      <div><label for="st">상태</label><select id="st" name="status"><option value="READY" th:selected="${f['status'] == 'READY'}">사용</option><option value="SOON" th:selected="${f['status'] == 'SOON'}">준비 중 (표시만)</option></select></div>
+      <div><label for="m">카드 표시 글자</label><input id="m" name="mark" type="text" maxlength="6" th:value="${f['mark']}"><p class="hint">메인 카드 왼쪽 네모에 들어가는 짧은 글자(예: AI, 민원).</p></div>
+      <div class="span-all"><label for="d">설명</label><input id="d" name="descr" type="text" maxlength="200" th:value="${f['descr']}"><p class="hint">메인 카드에 보이는 한두 문장.</p></div>
+    </div>
+    <p><label><input type="checkbox" name="showHome" th:checked="${f['show_home']}"> 메인 화면에 서비스 카드로 표시 (하위 메뉴만)</label></p>
+    <p><label><input type="checkbox" name="enabled" th:checked="${f['enabled']}"> 사용 (끄면 메뉴에서 숨김)</label></p>
+    <div class="actions"><button type="submit">저장</button><a class="btn sec" th:href="@{/admin/menu}">취소</a></div>
+  </form>
+</main></body></html>

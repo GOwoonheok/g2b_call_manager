@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('검색 시험')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('kb')}"></aside>
+<main id="main">
+  <h1>검색 시험</h1>
+  <p class="mute">민원인 상담 화면이 받게 될 검색 결과를 그대로 돌려 봅니다. <strong>공개로 지정한 자료만</strong> 나옵니다. 내부 전용 자료까지 보려면 <a th:href="@{/consult}">기관 상담 질문</a>을 쓰세요.</p>
+  <div class="notice" th:unless="${configured}">기관특화 검색 서비스가 연결되지 않았습니다. 관리자가 <em>공용 연계 설정</em>에서 상태를 확인해야 합니다.</div>
+  <div th:replace="~{layout :: flash}"></div>
+  <form class="panel" method="post" th:action="@{/kb/search-test}">
+    <label for="q">질문</label><textarea id="q" name="query" rows="2" required minlength="2" maxlength="500" th:text="${query}"></textarea>
+    <div class="actions"><button type="submit" th:disabled="${!configured}">시험</button></div>
+  </form>
+  <th:block th:if="${timing != null}">
+    <p class="mute" th:text="'걸린 시간 ' + ${timing['total']} + 'ms (임베딩 ' + ${timing['embed']} + ' · 검색 ' + ${timing['search']} + ' · 재순위 ' + ${timing['rerank']} + ')'"></p>
+    <div class="grid g2">
+      <section class="panel"><h2 th:text="'조달 업무 자료 · ' + ${#lists.size(ra)} + '건'"></h2>
+        <p class="mute" th:if="${#lists.isEmpty(ra)}">결과가 없습니다. 공개 자료가 없거나 관련 자료가 없습니다.</p>
+        <div th:each="c : ${ra}"><p><strong th:text="${c['title']}"></strong> <span class="badge" th:text="'관련도 ' + ${c['rerank_score']}"></span></p><div class="post-body mb" th:text="${c['text']}"></div></div></section>
+      <section class="panel"><h2 th:text="'나라장터 이용 자료 · ' + ${#lists.size(rb)} + '건'"></h2>
+        <p class="mute" th:if="${#lists.isEmpty(rb)}">결과가 없습니다. 공개 자료가 없거나 관련 자료가 없습니다.</p>
+        <div th:each="c : ${rb}"><p><strong th:text="${c['title']}"></strong> <span class="badge" th:text="'관련도 ' + ${c['rerank_score']}"></span></p><div class="post-body mb" th:text="${c['text']}"></div></div></section>
+    </div>
+  </th:block>
+</main></body></html>

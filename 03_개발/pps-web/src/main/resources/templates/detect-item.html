@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('탐지 후보')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('detect')}"></aside>
+<main id="main">
+  <p><a th:href="@{/detect}">← 법령 탐지</a></p>
+  <div class="row"><h1 th:text="${c.law_name}"></h1>
+    <span class="badge st-INFO" th:text="${c.change_type}"></span><span class="badge" th:text="${label}"></span></div>
+  <p class="mute" th:text="${c.unit_label + ' ' + (c.unit_title == null ? '' : c.unit_title) + ' · 점수 ' + c.score}"></p>
+  <div th:replace="~{layout :: flash}"></div>
+
+  <div class="grid g2">
+    <section class="panel" aria-labelledby="h1"><h2 id="h1">조문 원문</h2>
+      <p><span class="badge" th:each="k : ${matched}" th:text="${k.term + ' ×' + k.weight}"></span></p>
+      <pre class="law-text" th:text="${text}"></pre>
+      <p class="mute"><a th:href="@{/laws/{m}(m=${c.mst},key=${c.unit_key})}">법령 화면에서 보기</a></p></section>
+
+    <section class="panel" aria-labelledby="h2"><h2 id="h2">규칙 결과 — 비슷한 기존 업종</h2>
+      <p class="mute" th:if="${#lists.isEmpty(phrases)}">조문에서 기관·사업 유형 표현을 찾지 못했습니다. AI 제안을 참고하세요.</p>
+      <div th:each="p : ${phrases}"><strong th:text="${p.phrase}"></strong>
+        <div class="tw"><table><tbody>
+          <tr th:each="s : ${p.similar}"><td th:text="${s.code4}"></td><td th:text="${s.name}"></td><td><span class="badge" th:classappend="${s.status=='ACTIVE'} ? 'st-ACTIVE' : 'st-DELETED'" th:text="${s.status=='ACTIVE'} ? '활성' : '삭제'"></span></td><td th:text="${s.score}"></td></tr>
+          <tr th:if="${#lists.isEmpty(p.similar)}"><td class="mute">비슷한 업종 없음 → 신규 후보</td></tr></tbody></table></div></div>
+      <h2 class="mt">이 법령을 근거로 등록한 업종</h2>
+      <p class="mute" th:if="${#lists.isEmpty(affected)}">없음</p>
+      <ul class="scroll-list"><li th:each="a : ${affected}"><a th:href="@{/industries/{c}(c=${a.code4})}" th:text="${a.code4 + ' ' + a.name}"></a>
+        <span class="badge st-SUBMITTED" th:if="${a.basisHit}">근거 조문 변경 — 필수 검토</span></li></ul></section>
+  </div>
+
+  <section class="panel" aria-labelledby="h3">
+    <div class="row"><h2 id="h3">AI 제안</h2>
+      <form th:action="@{/detect/{id}/ai(id=${c.id})}" method="post" sec:authorize="hasAnyRole('MANAGER','ADMIN')"><button class="sec sm" type="submit" th:disabled="${!aiOn}">AI 다시 판단</button></form></div>
+    <p class="mute" th:text="${c.ai_note != null ? c.ai_note : ''} + (${c.prompt_version != null} ? ' · 지침 v' + ${c.prompt_version} + ' · ' + ${c.ai_model} : '')"></p>
+    <p th:if="${c.ai_status != 'DONE'}" class="mute">AI 판단 상태: <span th:text="${c.ai_status}"></span> — 규칙 결과만 있습니다.</p>
+    <div th:if="${c.ai_status == 'DONE'}">
+      <p th:text="${ai.summary}"></p>
+      <p class="mute" th:if="${#lists.isEmpty(ai.proposals)}">제안이 없습니다(관련 없음 또는 검증에서 제외).</p>
+      <div class="ai-op" th:each="p : ${ai.proposals}">
+        <div class="row"><strong th:text="${p.name}"></strong>
+          <span class="badge" th:classappend="${p.action=='NEW'} ? 'st-APPLIED' : 'st-SUBMITTED'" th:text="${p.action=='NEW'} ? '신규 업종 등록' : (${p.action=='EXISTS'} ? '이미 있는 업종(검토 필요)' : '기존 업종 정보 수정')"></span>
+          <a th:if="${p.similar_code4 != null}" th:href="@{/industries/{c}(c=${p.similar_code4})}" th:text="'기존 ' + ${p.similar_code4}"></a></div>
+        <p class="mute" th:text="${p.reason}"></p>
+        <blockquote class="quote" th:text="${p.evidence}"></blockquote>
+        <p class="notice warn" th:if="${p['rule_note'] != null}" th:text="${p['rule_note']}"></p>
+        <form th:if="${p.action == 'NEW' and (c.status == 'NEW' or c.status == 'HOLD')}" sec:authorize="hasAnyRole('MANAGER','ADMIN')" th:action="@{/detect/{id}/register(id=${c.id})}" method="post" class="filters">
+          <div><label>업종명</label><input type="text" name="name" th:value="${p.name}" maxlength="300" required></div>
+          <div><label>분류</label><select name="classification" required><option value="">선택</option><option th:each="k : ${classes}" th:value="${k.code}" th:text="${k.code + ' ' + k.name}"></option></select></div>
+          <div><label>변경 사유(선택)</label><input type="text" name="reason" th:value="${p.reason}" maxlength="400"></div>
+          <div><button type="submit">변경 요청서(초안)로 등록</button></div></form>
+      </div>
+      <p class="hint" th:if="${ai.dropped > 0}" th:text="'검증에서 제외한 제안 ' + ${ai.dropped} + '건(근거 구절이 조문에 없음·이름 없음·중복·후보에 없는 코드)'"></p>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="h4"><h2 id="h4">처리</h2>
+    <p th:if="${c.status == 'REGISTERED'}">수용: <a th:href="@{/requests/{i}(i=${c.change_request_id})}" th:text="'변경 요청서 #' + ${c.change_request_id}"></a> · <span th:text="${c.decided_by}"></span></p>
+    <p th:if="${c.status == 'DISMISSED'}">반려됨 — <span th:text="${c.decision_note}"></span> (<span th:text="${c.decided_by}"></span>)</p>
+    <form th:if="${c.status != 'REGISTERED'}" sec:authorize="hasAnyRole('MANAGER','ADMIN')" th:action="@{/detect/{id}/decide(id=${c.id})}" method="post" class="filters">
+      <div><label for="n">사유(반려는 필수, 4자 이상)</label><input id="n" type="text" name="note" maxlength="400"></div>
+      <div class="row"><button class="sec" type="submit" name="status" value="HOLD">보류</button><button class="bad" type="submit" name="status" value="DISMISSED">반려</button></div></form>
+  </section>
+</main></body></html>

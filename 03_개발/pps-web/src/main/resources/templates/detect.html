@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('법령 탐지')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('detect')}"></aside>
+<main id="main">
+  <div class="row"><h1>법령 탐지</h1>
+    <div class="row" sec:authorize="hasAnyRole('MANAGER','ADMIN')">
+      <a class="btn sec" th:href="@{/detect/ingest}">법령 본문 넣기</a>
+      <form th:action="@{/detect/scan}" method="post"><button class="sec" type="submit">미탐지 법령 훑기</button></form>
+      <form th:action="@{/detect/ai-batch}" method="post"><button type="submit" th:disabled="${!aiOn}">대기 중 AI 판단</button></form>
+    </div></div>
+  <p class="mute">신규·개정 법령에서 업종 DB에 추가하거나 검토할 후보를 찾고, 생성형 AI가 근거와 함께 제안합니다. 업종 DB에는 담당자가 변경 요청서로 등록해야 반영됩니다.</p>
+  <div th:replace="~{layout :: flash}"></div>
+  <div class="notice" th:text="${summary}"></div>
+  <div class="notice warn" th:unless="${aiOn}">AI 엔진이 꺼져 있어 규칙(키워드·유사도) 결과만 보입니다. <a th:href="@{/admin/llm}" sec:authorize="hasRole('ADMIN')">LLM 연결 설정</a></div>
+
+  <div class="grid g4 mb">
+    <div class="panel stat"><span th:text="${counts.NEW}">0</span><small>대기</small></div>
+    <div class="panel stat"><span th:text="${counts.HOLD}">0</span><small>보류</small></div>
+    <div class="panel stat"><span th:text="${counts.REGISTERED}">0</span><small>수용(요청서 등록)</small></div>
+    <div class="panel stat"><span th:text="${counts.DISMISSED}">0</span><small>반려</small></div>
+  </div>
+
+  <form class="filters" method="get" th:action="@{/detect}" role="search">
+    <div><label for="s">처리 상태</label><select id="s" name="status">
+      <option value="">전체</option><option value="NEW" th:selected="${status=='NEW'}">대기</option><option value="HOLD" th:selected="${status=='HOLD'}">보류</option>
+      <option value="REGISTERED" th:selected="${status=='REGISTERED'}">수용</option><option value="DISMISSED" th:selected="${status=='DISMISSED'}">반려</option></select></div>
+    <div><label for="q">법령명 · 업종명</label><input id="q" type="text" name="q" th:value="${q}" maxlength="100"></div>
+    <div><button type="submit">조회</button></div>
+  </form>
+
+  <div class="tw"><table><caption class="skip">탐지 후보</caption>
+    <thead><tr><th>법령명칭</th><th>조문</th><th>변경</th><th>변경 요약</th><th>점수</th><th>처리</th></tr></thead><tbody>
+    <tr th:each="r : ${rows}">
+      <td><a th:href="@{/detect/{id}(id=${r.id})}" th:text="${r.law_name}"></a></td>
+      <td th:text="${r.unit_label + ' ' + (r.unit_title == null ? '' : r.unit_title)}"></td>
+      <td><span class="badge st-INFO" th:text="${r.change_type}"></span></td>
+      <td><span class="badge" th:classappend="${r.label == '신규 업종 등록'} ? 'st-APPLIED' : (${#strings.startsWith(r.label,'검토')} ? 'st-SUBMITTED' : '')" th:text="${r.label}"></span></td>
+      <td th:text="${r.score}"></td>
+      <td><span class="badge" th:classappend="${r.status=='REGISTERED'} ? 'st-APPLIED' : (${r.status=='DISMISSED'} ? 'st-REJECTED' : (${r.status=='HOLD'} ? 'st-SUBMITTED' : ''))"
+                th:text="${r.status=='NEW'} ? '대기' : (${r.status=='HOLD'} ? '보류' : (${r.status=='REGISTERED'} ? '수용' : '반려'))"></span>
+          <a th:if="${r.change_request_id != null}" th:href="@{/requests/{i}(i=${r.change_request_id})}" th:text="'#' + ${r.change_request_id}"></a></td>
+    </tr>
+    <tr th:if="${#lists.isEmpty(rows)}"><td colspan="6" class="mute">후보가 없습니다. '법령 본문 넣기'로 법령을 넣거나 키워드를 조정해 보세요.</td></tr>
+  </tbody></table></div>
+
+  <section class="panel mt" aria-labelledby="hl"><h2 id="hl">저장된 법령 <span class="mute">(최근 15건)</span></h2>
+    <div class="tw"><table><thead><tr><th>법령명칭</th><th>구분</th><th>시행일</th><th>출처</th><th>탐지</th><th>후보</th><th>근거로 등록한 업종</th><th>근거 조문 변경</th></tr></thead><tbody>
+      <tr th:each="l : ${laws}"><td><a th:href="@{/laws/{m}(m=${l.mst})}" th:text="${l.name}"></a></td><td th:text="${l.amendment_type}"></td>
+        <td th:text="${l.effective_date}"></td><td th:text="${l.source}"></td><td th:text="${l.scanned_at != null} ? '완료' : '대기'"></td>
+        <td th:text="${l.cands}"></td><td th:text="${l.affected}"></td>
+        <td><span class="badge st-SUBMITTED" th:if="${l.basisHit > 0}" th:text="${l.basisHit} + '건 필수 검토'"></span><span th:unless="${l.basisHit > 0}" class="mute">-</span></td></tr>
+      <tr th:if="${#lists.isEmpty(laws)}"><td colspan="8" class="mute">저장된 법령이 없습니다.</td></tr></tbody></table></div>
+    <p class="hint">점수는 키워드 가중치의 합입니다(기준 <span th:text="${minScore}"></span> 이상이 후보). 같은 법령명의 직전 버전이 있으면 바뀐 조문만 봅니다.</p>
+  </section>
+</main></body></html>

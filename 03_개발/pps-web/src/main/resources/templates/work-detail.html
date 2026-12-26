@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('법령 업무함 · 처리')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('work')}"></aside>
+<main id="main">
+  <div class="row"><h1 th:text="${d.title}"></h1><a class="btn sec" th:if="${changeId != null}" th:href="@{/work/case/{i}(i=${changeId},from=${from},to=${to})}">← 바뀐 조문 묶음</a><a class="btn sec" th:href="@{/work(stage=${stage},from=${from},to=${to},q=${q})}">← 업무함</a></div>
+  <div th:replace="~{layout :: flash}"></div>
+  <p class="mute" th:text="'법령 ' + ${d.lawName} + (${d.cited != null} ? ' · 근거 ' + ${d.cited} : '') + (${d.unitLabel != null} ? ' · ' + ${d.unitLabel} : '')"></p>
+  <div class="row" th:if="${d.status != 'NEW' and d.status != 'HOLD'}"><span class="badge st-APPLIED" th:text="'처리됨 · ' + ${d.decisionKind != null ? d.decisionKind : (d.status=='DISMISSED' ? '반려' : '완료')}"></span>
+    <span th:if="${d.crId != null}">요청서 <a th:href="@{/requests/{i}(i=${d.crId})}" th:text="'#' + ${d.crId}"></a></span><span class="mute" th:text="${d.decidedBy} + ' · ' + ${d.decisionNote}"></span></div>
+
+  <p class="row" th:if="${d.targetCode != null and d.mode != 'NEW'}"><span class="mute">대상 업종 <strong th:text="${d.targetCode}"></strong></span><a class="btn sec sm" th:href="@{/industries/{c}(c=${d.targetCode})}">업종 상세</a><a class="btn sec sm" th:href="@{/history(keyword=${d.targetCode})}">변경 이력</a><a class="btn sec sm" th:href="@{/graph(view='industry',q=${d.targetCode})}">포함관계</a></p>
+  <div class="cols3">
+    <!-- 왼쪽: 무엇이 바뀌었나 -->
+    <section class="panel" aria-labelledby="c1"><h2 id="c1">① 무엇이 바뀌었나</h2>
+      <p class="mute" th:if="${#lists.isEmpty(d.diff) and d.src=='imp'}">직전 판이 저장돼 있지 않아 변경 전·후를 비교할 수 없습니다.</p>
+      <div th:each="x : ${d.diff}" class="cmp"><h3 th:text="${x.label}"></h3>
+        <div class="cmp-h">변경 전</div><p><span th:each="s : ${x.oldSegs}" th:class="${s.k == 'del'} ? 'seg-del' : ''" th:text="${s.t} + ' '"></span></p>
+        <div class="cmp-h">변경 후</div><p><span th:each="s : ${x.newSegs}" th:class="${s.k == 'ins'} ? 'seg-ins' : ''" th:text="${s.t} + ' '"></span></p></div>
+      <div th:if="${d.src=='cand'}"><div class="cmp-h">조문 원문</div><div class="law-text" th:text="${d.text}"></div></div>
+    </section>
+
+    <!-- 가운데: 왜 잡혔나 -->
+    <section class="panel" aria-labelledby="c2"><h2 id="c2">② 왜 잡혔나 (탐지 근거)</h2>
+      <p th:text="${ev['why']}"></p>
+      <div th:if="${!#lists.isEmpty(ev['matched'])}"><div class="cmp-h">걸린 키워드(가중치)</div>
+        <p><span class="badge st-INFO" th:each="k : ${ev['matched']}" th:text="${k['term'] + ' ×' + k['weight']}"></span></p></div>
+      <div th:if="${!#lists.isEmpty(ev['phrases'])}"><div class="cmp-h">근거 문구</div><p class="quote" th:each="ph : ${ev['phrases']}" th:text="${ph}"></p></div>
+      <div th:if="${!#strings.isEmpty(d.summary)}"><div class="cmp-h">AI 설명</div><p th:text="${d.summary}"></p></div>
+      <p class="quote" th:if="${!#strings.isEmpty(d.evidence)}" th:text="${d.evidence}"></p>
+      <p th:if="${!#strings.isEmpty(d.reason)}"><span class="cmp-h">추천 사유</span><br><span th:text="${d.reason}"></span></p>
+      <p class="mute" th:if="${d.aiStatus != 'DONE' and d.mode != 'DELETE'}" th:text="'AI 상태: ' + ${d.aiStatus} + ' ' + ${d.aiNote}"></p>
+      <form th:if="${d.aiOn}" sec:authorize="hasAnyRole('MANAGER','ADMIN')" th:action="@{/work/{s}/{i}/ai(s=${d.src},i=${d.id})}" method="post">
+        <input type="hidden" name="p" th:value="${d.p}"><input type="hidden" name="from" th:value="${from}"><input type="hidden" name="to" th:value="${to}"><input type="hidden" name="stage" th:value="${stage}"><input type="hidden" name="q" th:value="${q}">
+        <button class="sec sm" type="submit">AI 다시 분석</button></form>
+      <div class="row" th:if="${#lists.size(d.proposals) > 1}"><a class="chip" th:each="x, it : ${d.proposals}" th:classappend="${it.index==d.p} ? 'on' : ''" th:href="@{/work/{s}/{i}(s=${d.src},i=${d.id},p=${it.index},from=${from},to=${to},stage=${stage})}" th:text="${x.name}"></a></div>
+    </section>
+
+    <!-- 오른쪽: 어떻게 처리하나 -->
+    <section class="panel" aria-labelledby="c3"><h2 id="c3">③ 어떻게 처리하나</h2>
+      <div th:if="${d.status == 'NEW' or d.status == 'HOLD'}" sec:authorize="hasAnyRole('MANAGER','ADMIN')">
+        <form th:if="${d.mode == 'MODIFY' or d.mode == 'NEW'}" th:action="@{/work/{s}/{i}/accept(s=${d.src},i=${d.id})}" method="post">
+          <input type="hidden" name="p" th:value="${d.p}"><input type="hidden" name="from" th:value="${from}"><input type="hidden" name="to" th:value="${to}"><input type="hidden" name="stage" th:value="${stage}"><input type="hidden" name="q" th:value="${q}">
+          <h3 th:text="${d.mode=='NEW'} ? '신규 업종으로 등록' : '업종 정보 변경'"></h3>
+          <table class="card"><thead><tr><th>항목</th><th>기존</th><th>추천</th><th>선택</th></tr></thead><tbody>
+            <tr th:each="r : ${d.rows}"><th scope="row" th:text="${r.label}"></th><td th:text="${r.old}"></td><td th:text="${r.rec}" th:classappend="${r.hasRec} ? 'k-mod' : ''"></td>
+              <td><label th:if="${r.hasKeep}"><input type="radio" th:name="'choice_' + ${r.key}" value="keep" th:checked="${r.choice=='keep'}"> 유지</label>
+                <label th:if="${r.hasRec}"><input type="radio" th:name="'choice_' + ${r.key}" value="apply" th:checked="${r.choice=='apply'}"> 추천</label>
+                <label><input type="radio" th:name="'choice_' + ${r.key}" value="edit" th:checked="${r.choice=='edit'}"> 직접</label>
+                <input type="text" th:name="'edit_' + ${r.key}" th:value="${r.init}" th:attr="maxlength=${r.max},aria-label=${r.label}"></td></tr></tbody></table>
+          <p th:if="${d.mode=='NEW'}"><a class="btn sec sm" th:href="@{/industries/new(cand=${d.id})}">신규등록 화면에서 이어서 작성(전체 항목)</a></p>
+          <p th:if="${d.mode=='NEW'}"><label for="code4">신규 업종코드</label><input id="code4" name="code4" th:value="${d.targetCode}" maxlength="4"></p>
+          <p><label for="rs">사유 (선택)</label><input id="rs" name="reason" maxlength="300"></p>
+          <div class="actions"><button type="submit" name="action" value="all" th:disabled="${d.recCount == 0}">추천 전체 수용</button><button class="sec" type="submit" name="action" value="selected">선택 내용 반영</button></div>
+        </form>
+        <form th:if="${d.mode == 'DELETE'}" th:action="@{/work/imp/{i}/delete(i=${d.id})}" method="post">
+          <input type="hidden" name="p" th:value="${d.p}"><input type="hidden" name="from" th:value="${from}"><input type="hidden" name="to" th:value="${to}"><input type="hidden" name="stage" th:value="${stage}"><input type="hidden" name="q" th:value="${q}">
+          <h3>법령 폐지 — 업종 삭제 검토</h3><p><label for="dn">사유</label><input id="dn" name="note" maxlength="300"></p><button class="bad" type="submit">삭제 요청서 만들기</button></form>
+        <p class="mute" th:if="${d.mode == 'NONE'}">AI가 만든 업종 제안이 없습니다. 아래에서 분기·종료를 고르세요.</p>
+
+        <details class="mt"><summary><strong>분기(세분화)</strong> — 한 업종을 여러 업종으로 나눔</summary>
+          <form th:action="@{/work/{s}/{i}/subdivide(s=${d.src},i=${d.id})}" method="post">
+            <input type="hidden" name="p" th:value="${d.p}"><input type="hidden" name="from" th:value="${from}"><input type="hidden" name="to" th:value="${to}"><input type="hidden" name="stage" th:value="${stage}"><input type="hidden" name="q" th:value="${q}">
+            <p><label for="sc">나눌 기존 업종코드</label><input id="sc" name="srcCode" th:value="${d.src=='imp' ? d.targetCode : (d.mode=='MODIFY' ? d.targetCode : '')}" maxlength="4"></p>
+            <div class="grid g2" th:each="n : ${#numbers.sequence(1,3)}"><p><label th:for="'nc'+${n}" th:text="'새 코드 ' + ${n}"></label><input th:id="'nc'+${n}" th:name="'nc'+${n}" maxlength="4"></p>
+              <p><label th:for="'nn'+${n}" th:text="'새 업종명 ' + ${n}"></label><input th:id="'nn'+${n}" th:name="'nn'+${n}" maxlength="300"></p></div>
+            <p><label for="sn">사유</label><input id="sn" name="note" maxlength="300"></p><button class="sec" type="submit">분기 요청서 만들기</button></form></details>
+
+        <form class="mt" method="post" th:action="@{/work/{s}/{i}/reject(s=${d.src},i=${d.id})}">
+          <input type="hidden" name="p" th:value="${d.p}"><input type="hidden" name="from" th:value="${from}"><input type="hidden" name="to" th:value="${to}"><input type="hidden" name="stage" th:value="${stage}"><input type="hidden" name="q" th:value="${q}">
+          <label for="note">반려 사유 / 메모 (반려는 4자 이상 필수)</label><input id="note" name="note" maxlength="300">
+          <div class="actions"><button class="bad" type="submit">반려</button>
+            <button class="sec" type="submit" th:formaction="@{/work/{s}/{i}/hold(s=${d.src},i=${d.id})}">보류</button>
+            <button class="sec" type="submit" th:formaction="@{/work/{s}/{i}/nochange(s=${d.src},i=${d.id})}">해당 없음(변경 없음)</button></div></form>
+      </div>
+      <p class="mute" th:if="${d.status != 'NEW' and d.status != 'HOLD'}">이미 처리한 건입니다. 요청서의 승인·반영은 요청서 화면에서 이어집니다.</p>
+    </section>
+  </div>
+  <section class="panel mt" aria-labelledby="c4"><h2 id="c4">④ 업종 DB 반영 확인</h2>
+    <p><span class="badge" th:classappend="${verify['state']=='APPLIED'} ? 'st-APPLIED' : (${verify['state']=='DIFF' or verify['state']=='REJECTED'} ? 'st-REJECTED' : (${verify['state']=='WAIT' or verify['state']=='DRAFT' or verify['state']=='FIX'} ? 'st-SUBMITTED' : ''))" th:text="${verify['text']}"></span>
+      <a th:if="${verify['crId'] != null}" th:href="@{/requests/{i}(i=${verify['crId']})}" th:text="'요청서 #' + ${verify['crId']} + ' 열기'"></a>
+      <span class="mute" th:if="${verify['decidedBy'] != null}" th:text="'승인·처리: ' + ${verify['decidedBy']} + (${verify['appliedAt'] != null} ? ' · ' + ${#dates.format(verify['appliedAt'], 'yyyy-MM-dd HH:mm')} : '')"></span></p>
+    <div class="tw" th:if="${!#lists.isEmpty(verify['items'])}"><table data-nopage><caption class="skip">요청한 값과 지금 업종 DB 값 대조</caption>
+      <thead><tr><th>항목</th><th>바꾸기 전</th><th>요청한 값</th><th>지금 업종 DB 값</th><th class="c-st">대조</th></tr></thead><tbody>
+      <tr th:each="x : ${verify['items']}"><th scope="row" th:text="${x['label']}"></th><td th:text="${x['before']}"></td><td th:text="${x['want']}"></td><td th:text="${x['now']}"></td>
+        <td><span class="badge" th:classappend="${x['ok']} ? 'st-APPLIED' : 'st-SUBMITTED'" th:text="${x['ok']} ? '일치' : '다름'"></span></td></tr></tbody></table></div>
+    <p class="hint">요청서가 승인되기 전에는 ‘다름’이 정상입니다. 승인 뒤에 ‘일치’로 바뀌면 업종 DB 에 반영된 것입니다.</p>
+  </section>
+  <div class="pn">
+    <a class="btn sec" th:if="${prev != null}" th:href="@{/work/{s}/{i}(s=${prev.src},i=${prev.id},from=${from},to=${to},stage=${stage},q=${q})}">‹ 이전 건</a><span></span>
+    <a class="btn sec" th:if="${next != null}" th:href="@{/work/{s}/{i}(s=${next.src},i=${next.id},from=${from},to=${to},stage=${stage},q=${q})}">다음 건 ›</a></div>
+</main></body></html>

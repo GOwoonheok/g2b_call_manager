@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('AI 리포트')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('report')}"></aside>
+<main id="main">
+  <div class="row"><h1>AI 리포트</h1>
+    <div class="row" sec:authorize="hasAnyRole('MANAGER','ADMIN')">
+      <form th:action="@{/report/collect}" method="post"><input type="hidden" name="from" th:value="${from}"><input type="hidden" name="to" th:value="${to}">
+        <button class="sec" type="submit">법제처에서 가져오기</button></form>
+      <form th:if="${relayOn}" th:action="@{/report/relay}" method="post"><input type="hidden" name="from" th:value="${from}"><input type="hidden" name="to" th:value="${to}">
+        <button class="sec" type="submit" title="개발 PC 전용: 참조 사이트의 법령 조회를 빌려 시험 수집(하루 50회 이하)">개발용 중계로 가져오기</button></form>
+      <form th:action="@{/report/ai-batch}" method="post"><input type="hidden" name="from" th:value="${from}"><input type="hidden" name="to" th:value="${to}">
+        <button type="submit" th:disabled="${!aiOn}">대기 중 AI 판단</button></form>
+    </div></div>
+  <p class="mute">날짜(시행일)별로 법제처 법령을 업종 DB와 연결해, 관리해야 할 업종을 찾고 처리합니다. 수용하면 업종 DB 에 반영되고 변경 내역에 남습니다.
+    같은 내용을 바뀐 조문별로 묶어 보려면 <a th:href="@{/work}">법령 업무함</a>을 여세요.</p>
+  <div th:replace="~{layout :: flash}"></div>
+
+  <form class="filters" method="get" th:action="@{/report}" role="search">
+    <input type="hidden" name="tab" th:value="${tab}">
+    <div><label for="f">시작일</label><input id="f" type="date" name="from" th:value="${from}" required></div>
+    <div><label for="t">종료일</label><input id="t" type="date" name="to" th:value="${to}" required></div>
+    <div><label for="q">법령명 · 업종명</label><input id="q" type="text" name="q" th:value="${q}" maxlength="100" placeholder="법령명 또는 업종명"></div>
+    <div th:if="${tab == 'industries'}"><label for="s">처리 상태</label><select id="s" name="status">
+      <option value="" th:selected="${status==''}">처리 필요(대기·보류)</option><option value="ALL" th:selected="${status=='ALL'}">전체</option>
+      <option value="NEW" th:selected="${status=='NEW'}">대기</option><option value="HOLD" th:selected="${status=='HOLD'}">보류</option>
+      <option value="REGISTERED" th:selected="${status=='REGISTERED'}">수용</option><option value="DISMISSED" th:selected="${status=='DISMISSED'}">반려</option></select></div>
+    <div><button type="submit">조회</button></div>
+  </form>
+
+  <nav class="tabs" aria-label="리포트 탭" th:fragment="tabs">
+    <a th:href="@{/report(from=${from},to=${to},q=${q},tab='summary')}" th:attr="aria-current=${tab=='summary'}?'page'">AI 리포트 요약</a>
+    <a th:href="@{/report(from=${from},to=${to},q=${q},tab='laws')}" th:attr="aria-current=${tab=='laws'}?'page'">시행 법령 목록 <span class="badge" th:text="${cnt.laws}"></span></a>
+    <a th:href="@{/report(from=${from},to=${to},q=${q},tab='related')}" th:attr="aria-current=${tab=='related'}?'page'">업종 관련 법령 <span class="badge" th:text="${cnt.related}"></span></a>
+    <a th:href="@{/report(from=${from},to=${to},q=${q},status=${status},tab='industries')}" th:attr="aria-current=${tab=='industries'}?'page'">영향 업종 리스트 <span class="badge st-SUBMITTED" th:text="${cnt.industries}"></span></a>
+    <a th:href="@{/report(from=${from},to=${to},q=${q},status=${status},tab='detail')}" th:attr="aria-current=${tab=='detail'}?'page'">영향 업종 상세 <span class="badge st-SUBMITTED" th:text="${cnt.industries}"></span></a>
+    <a th:href="@{/report(from=${from},to=${to},q=${q},tab='history')}" th:attr="aria-current=${tab=='history'}?'page'">처리 내역</a>
+  </nav>
+
+  <!-- ===== 요약 ===== -->
+  <section th:if="${tab=='summary'}">
+    <div class="grid g4 mb">
+      <div class="panel stat st-warn"><span th:text="${sc.NEW}">0</span><small>대기</small></div>
+      <div class="panel stat"><span th:text="${sc.HOLD}">0</span><small>보류</small></div>
+      <div class="panel stat st-ok"><span th:text="${sc.REGISTERED}">0</span><small>수용(요청서 등록)</small></div>
+      <div class="panel stat st-bad"><span th:text="${sc.DISMISSED}">0</span><small>반려</small></div>
+      <div class="panel stat"><span th:text="${usage.rate}">-</span><small>AI 활용률(수용÷결정)</small></div>
+    </div>
+    <p class="mute" th:if="${#lists.isEmpty(sums)}">조건에 맞는 데이터가 없습니다. 날짜 범위를 바꾸거나 '법제처에서 가져오기'를 누르세요.</p>
+    <ul class="sumlist">
+      <li class="panel" th:each="s : ${sums}"><span class="sumdate" th:text="${s.date}"></span>
+        <p th:text="${s.text}"></p>
+        <a class="btn sec sm" th:href="@{/report(from=${s.date},to=${s.date},tab='industries')}">이 날짜 처리하기</a></li>
+    </ul>
+  </section>
+
+  <!-- ===== 시행 법령 목록 ===== -->
+  <section th:if="${tab=='laws'}">
+    <h2>시행법령 <span class="mute" th:text="'(' + ${#lists.size(laws.?[!repeal])} + '건)'"></span></h2>
+    <div class="tw"><table><thead><tr><th>시행일</th><th>법령명칭</th><th>구분</th><th>법령종류</th><th>공포번호</th><th>소관부처</th><th>출처</th></tr></thead><tbody>
+      <tr th:each="l : ${laws}" th:unless="${l.repeal}"><td th:text="${l.rdate}"></td><td><a th:href="@{/laws/{m}(m=${l.mst})}" th:text="${l.name}"></a></td>
+        <td th:text="${l.amendment_type != null and #strings.contains(l.amendment_type,'타법') ? '시행 (타법개정)' : '시행'}"></td><td th:text="${l.kind}"></td><td th:text="${l.promulgation_no == null or l.promulgation_no == ''} ? '' : '제' + ${l.promulgation_no} + '호'"></td><td th:text="${l.authority}"></td><td th:text="${l.source}"></td></tr>
+      <tr th:if="${#lists.isEmpty(laws.?[!repeal])}"><td colspan="7" class="mute">조건에 맞는 데이터가 없습니다.</td></tr></tbody></table></div>
+    <h2 class="mt">폐지법령 <span class="mute" th:text="'(' + ${#lists.size(laws.?[repeal])} + '건, 시행법령과 중복 집계하지 않음)'"></span></h2>
+    <div class="tw"><table><thead><tr><th>시행일</th><th>법령명칭</th><th>구분</th><th>법령종류</th><th>공포번호</th><th>소관부처</th><th>출처</th></tr></thead><tbody>
+      <tr th:each="l : ${laws}" th:if="${l.repeal}"><td th:text="${l.rdate}"></td><td><a th:href="@{/laws/{m}(m=${l.mst})}" th:text="${l.name}"></a></td>
+        <td>폐지</td><td th:text="${l.kind}"></td><td th:text="${l.promulgation_no == null or l.promulgation_no == ''} ? '' : '제' + ${l.promulgation_no} + '호'"></td><td th:text="${l.authority}"></td><td th:text="${l.source}"></td></tr>
+      <tr th:if="${#lists.isEmpty(laws.?[repeal])}"><td colspan="7" class="mute">조건에 맞는 데이터가 없습니다.</td></tr></tbody></table></div>
+  </section>
+
+  <!-- ===== 업종 관련 법령 ===== -->
+  <section th:if="${tab=='related'}">
+    <div class="tw"><table><thead><tr><th>날짜</th><th>제정/개정</th><th>법령명칭</th><th>조문</th><th>근거</th></tr></thead><tbody>
+      <tr th:each="r : ${relRows}"><td th:text="${r.date}"></td><td><span class="badge st-INFO" th:text="${r.kind}"></span></td>
+        <td><a th:href="@{/laws/{m}(m=${r.mst})}" th:text="${r.law}"></a></td><td th:text="${r.article}"></td>
+        <td><span th:text="${r.basis}"></span>
+          <a th:if="${r.type=='imp'}" th:href="@{/report(from=${r.date},to=${r.date},q=${r.law},status='ALL',tab='industries')}">영향 업종 보기</a>
+          <a th:if="${r['caseId'] != null}" th:href="@{/work/case/{i}(i=${r.caseId})}">· 바뀐 조문 묶음</a>
+          <a th:if="${r['candId'] != null}" th:href="@{/report/detail/cand/{i}(i=${r.candId},from=${from},to=${to},status='ALL')}">후보 상세</a></td></tr>
+      <tr th:if="${#lists.isEmpty(relRows)}"><td colspan="5" class="mute">조건에 맞는 데이터가 없습니다.</td></tr></tbody></table></div>
+    <h2 class="mt">제정ㆍ개정 이유</h2>
+    <p class="mute">국가법령정보센터에 실린 제정ㆍ개정 이유입니다. 조문을 법제처에서 가져올 때 함께 저장합니다.</p>
+    <ol class="whylist">
+      <li th:each="l : ${related}"><strong th:text="${l.name}"></strong> <span class="mute" th:text="'(' + ${l.rdate} + ')'"></span>
+        <span class="badge st-INFO" th:if="${l.amendment_type != null}" th:text="${l.amendment_type}"></span>
+        <div class="law-text" th:if="${!#strings.isEmpty(l.revision_reason)}" th:text="${l.revision_reason}"></div>
+        <p class="mute" th:if="${#strings.isEmpty(l.revision_reason)}">저장된 제정ㆍ개정 이유가 없습니다. <a th:href="@{/laws/{m}(m=${l.mst})}">법령 화면</a>에서 "조문 다시 가져오기"를 하면 법제처 응답에 들어 있을 때 저장됩니다.</p></li>
+      <li th:if="${#lists.isEmpty(related)}" class="mute">조건에 맞는 데이터가 없습니다.</li>
+    </ol>
+    <h2 class="mt">조문 비교 <span class="mute">(직전 저장 버전 대비, 법령별로 펼쳐 봅니다)</span></h2>
+    <details class="panel" th:each="e : ${cmp}">
+      <summary><strong th:text="${e.name}"></strong>
+        <span class="mute" th:text="${e.compared} ? ' · 바뀐 조문 ' + ${#lists.size(e.diff)} + '건' : ' · 직전 버전이 저장되지 않아 비교할 수 없습니다'"></span></summary>
+      <div th:each="d : ${e.diff}" class="cmp">
+        <h3 th:text="${d.label}"></h3>
+        <div class="cmp-grid"><div><div class="cmp-h">변경 전</div><p><span th:each="s : ${d.oldSegs}" th:class="${s.k == 'del'} ? 'seg-del' : ''" th:text="${s.t} + ' '"></span></p></div>
+          <div><div class="cmp-h">변경 후</div><p><span th:each="s : ${d.newSegs}" th:class="${s.k == 'ins'} ? 'seg-ins' : ''" th:text="${s.t} + ' '"></span></p></div></div></div>
+    </details>
+  </section>
+
+  <!-- ===== 영향 업종 리스트(처리 대상) ===== -->
+  <section th:if="${tab=='industries'}">
+    <div class="row mb">
+      <a class="chip" th:classappend="${kind==''} ? 'on' : ''" th:href="@{/report(from=${from},to=${to},q=${q},status=${status},tab='industries')}">전체</a>
+      <a class="chip" th:each="k : ${kinds}" th:classappend="${kind==k.key} ? 'on' : ''" th:href="@{/report(from=${from},to=${to},q=${q},status=${status},tab='industries',kind=${k.key})}">
+        <strong th:text="${k.key}"></strong><span th:text="${k.value} + '건'"></span></a>
+      <a class="btn sec sm" th:href="@{/report/excel(from=${from},to=${to},q=${q},status=${status})}">엑셀 다운로드</a>
+    </div>
+    <p class="mute">업종명을 누르면 상세 카드에서 항목별로 확인·수용·반려할 수 있습니다. 가장 먼저 처리할 것(삭제 검토, 근거 조문 변경)이 위에 나옵니다.</p>
+    <form method="post" th:action="@{/report/reject-bulk}" data-confirm="고른 업종을 반려할까요?">
+    <input type="hidden" name="from" th:value="${from}"><input type="hidden" name="to" th:value="${to}">
+    <div class="tw"><table><thead><tr><th><input type="checkbox" data-checkall aria-label="모두 선택"></th><th>리포트 날짜</th><th>법령명칭</th><th>조문</th><th>업종명</th><th>업종코드</th><th>변경 요약</th><th>분석 및 추천 내용</th><th>피드백</th></tr></thead><tbody>
+      <tr th:each="r : ${rows}">
+        <td><input type="checkbox" name="ids" th:value="${r.src + ':' + r.id}" th:if="${r.status=='NEW' or r.status=='HOLD'}" th:attr="aria-label=${r.name} + ' 선택'"></td>
+        <td th:text="${r.date}"></td><td th:text="${r.law}"></td><td th:text="${r.article}"></td>
+        <td><a th:href="@{/report/detail/{s}/{i}(s=${r.src},i=${r.id},from=${from},to=${to},q=${q},status=${status})}" th:text="${#strings.isEmpty(r.name)} ? '(업종명 확인)' : ${r.name}"></a></td>
+        <td th:text="${r.code4}"></td>
+        <td><span class="badge" th:classappend="${r.kind.startsWith('삭제')} ? 'st-REJECTED' : (${r.kind.startsWith('수정')} ? 'st-SUBMITTED' : (${r.kind.startsWith('신규')} ? 'st-APPLIED' : 'st-INFO'))" th:text="${r.kind}"></span></td>
+        <td th:text="${r.what}"></td>
+        <td><span class="badge" th:classappend="${r.status=='REGISTERED'} ? 'st-APPLIED' : (${r.status=='DISMISSED'} ? 'st-REJECTED' : (${r.status=='HOLD'} ? 'st-SUBMITTED' : ''))"
+                  th:text="${r.status=='NEW'} ? '대기' : (${r.status=='HOLD'} ? '보류' : (${r.decisionKind != null} ? ${r.decisionKind} : (${r.status=='REGISTERED'} ? '수용' : '반려')))"></span>
+          <a th:if="${r.crId != null}" th:href="@{/requests/{i}(i=${r.crId})}" th:text="'#' + ${r.crId}"></a></td></tr>
+      <tr th:if="${#lists.isEmpty(rows)}"><td colspan="9" class="mute">조건에 맞는 데이터가 없습니다.</td></tr></tbody></table></div>
+    <div class="row mt" sec:authorize="hasAnyRole('MANAGER','ADMIN')" th:unless="${#lists.isEmpty(rows)}">
+      <label for="rjn">반려 사유</label><input id="rjn" type="text" name="note" maxlength="300" placeholder="고른 업종을 반려하는 사유(4자 이상)">
+      <button class="bad" type="submit">선택 반려</button></div>
+    </form>
+    <script th:src="@{/js/bulk.js}" defer></script><script th:src="@{/js/confirm.js}" defer></script>
+  </section>
+
+  <!-- ===== 처리 내역 ===== -->
+  <section th:if="${tab=='history'}">
+    <div class="grid g4 mb">
+      <div class="panel stat st-ok"><span th:text="${usage['전체수용']}">0</span><small>전체 수용</small></div>
+      <div class="panel stat st-ok"><span th:text="${usage['일부수용']}">0</span><small>일부 수용(항목별 선택)</small></div>
+      <div class="panel stat st-bad"><span th:text="${usage['반려']}">0</span><small>반려</small></div>
+      <div class="panel stat"><span th:text="${usage['확인완료']}">0</span><small>확인 완료(변경 없음)</small></div>
+      <div class="panel stat"><span th:text="${usage['보류']}">0</span><small>보류</small></div>
+      <div class="panel stat st-warn"><span th:text="${usage['대기']}">0</span><small>대기</small></div>
+      <div class="panel stat"><span th:text="${usage.rate}">-</span><small>활용률</small></div>
+    </div>
+    <div class="tw"><table><thead><tr><th>처리 시각</th><th>대상</th><th>법령명칭</th><th>처리</th><th>항목별 선택</th><th>사유 · 메모</th><th>처리자</th><th>요청서</th></tr></thead><tbody>
+      <tr th:each="h : ${hist}"><td th:text="${h.at == '' ? '' : #dates.format(h.at, 'yyyy-MM-dd HH:mm')}"></td>
+        <td><a th:href="@{/report/detail/{s}/{i}(s=${h.src},i=${h.id},from=${from},to=${to},status='ALL')}" th:text="${h.target}"></a></td><td th:text="${h.law}"></td>
+        <td><span class="badge" th:classappend="${h.kind=='반려'} ? 'st-REJECTED' : (${h.kind=='전체수용' or h.kind=='일부수용'} ? 'st-APPLIED' : 'st-INFO')" th:text="${h.kind}"></span></td>
+        <td th:text="${h.choices}"></td><td th:text="${h.note}"></td><td th:text="${h.by}"></td>
+        <td><a th:if="${h.crId != null}" th:href="@{/requests/{i}(i=${h.crId})}" th:text="'#' + ${h.crId}"></a></td></tr>
+      <tr th:if="${#lists.isEmpty(hist)}"><td colspan="8" class="mute">처리한 내역이 없습니다.</td></tr></tbody></table></div>
+  </section>
+</main></body></html>

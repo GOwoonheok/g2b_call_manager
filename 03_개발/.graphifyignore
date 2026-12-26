@@ -1,0 +1,24 @@
+# graphify 는 코드만 본다. 비밀값·기관 자료·수집 원본·문서·배포 묶음은 제외.
+.dev-secrets/
+.dev-agency/
+data/
+dist/
+docs/
+deploy/
+tools/
+target/
+graphify-out/
+*.md
+*.pdf
+*.png
+*.jpg
+*.xlsx
+*.pptx
+*.docx
+*.tsv
+*.env
+*.env.example
+*.key
+*.crt
+*.pem
+NUL

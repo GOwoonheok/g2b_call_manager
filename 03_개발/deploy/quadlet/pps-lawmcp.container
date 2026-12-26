@@ -1,0 +1,28 @@
+[Unit]
+Description=PPS 법령 MCP 서버 (korean-law-mcp)
+
+[Container]
+ContainerName=pps-lawmcp
+Image=localhost/pps-lawmcp:@VERSION@
+# 법제처(www.law.go.kr)로 나가야 하므로 pps-front 에 둔다. 호스트 포트는 열지 않는다(pps-web 만 부른다).
+Network=pps-front.network
+EnvironmentFile=/srv/pps/conf/pps.env
+Secret=pps_lawmcp_token,type=env,target=MCP_AUTH_TOKEN
+ReadOnly=true
+Tmpfs=/tmp
+NoNewPrivileges=true
+DropCapability=ALL
+PodmanArgs=--memory=512m
+PodmanArgs=--pids-limit=200
+PodmanArgs=--network-alias=pps-lawmcp
+HealthCmd=wget -q --spider http://127.0.0.1:8000/health || exit 1
+HealthInterval=30s
+HealthStartPeriod=15s
+LogDriver=journald
+
+[Service]
+Restart=always
+TimeoutStartSec=120
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: pagehead(${r['name']})}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('laws')}"></aside>
+<main id="main">
+  <p><a th:href="@{/laws(target='admrul')}">← 법령조회</a></p>
+  <div class="row"><h1 th:text="${r['name']}"></h1><span class="badge" th:if="${!#strings.isEmpty(r['kind'])}" th:text="${r['kind']}"></span></div>
+  <p class="mute" th:text="${r['authority']} + (${!#strings.isEmpty(r['issue_no'])} ? ' · 제' + ${r['issue_no']} + '호' : '') + (${!#strings.isEmpty(r['issue_date'])} ? ' · 발령 ' + ${r['issue_date']} : '') + (${!#strings.isEmpty(r['effective_date'])} ? ' · 시행 ' + ${r['effective_date']} : '')"></p>
+  <div class="row mb"><a class="btn sec" target="_blank" rel="noopener noreferrer" th:href="'https://www.law.go.kr/LSW/admRulInfoP.do?admRulSeq=' + ${r['id']}">법제처에서 보기</a></div>
+  <section class="panel"><p class="mute" th:if="${#strings.isEmpty(r['text'])}">본문을 읽지 못했습니다. 법제처에서 보기를 눌러 확인하세요.</p>
+    <pre class="law-text" th:unless="${#strings.isEmpty(r['text'])}" th:text="${r['text']}"></pre></section>
+</main></body></html>

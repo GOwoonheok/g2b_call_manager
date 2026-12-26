@@ -1,0 +1,19 @@
+# pps-web: Java 21 + Spring Boot. 빌드는 컨테이너 안에서 한다(이 PC 에 JDK·Maven 불필요).
+FROM docker.io/library/maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /src
+ENV MAVEN_OPTS="-Xmx640m"
+COPY pom.xml .
+RUN mvn -B -q -DskipTests dependency:go-offline
+COPY src ./src
+RUN mvn -B -q -DskipTests package && mv target/pps-web-*.jar /app.jar
+
+FROM docker.io/library/eclipse-temurin:21-jre
+# 슬라이드·PDF 쪽을 그림으로 그릴 때 쓰는 글꼴(한글 포함). 없으면 한글이 네모로 나온다.
+RUN apt-get update && apt-get install -y --no-install-recommends fontconfig fonts-nanum && rm -rf /var/lib/apt/lists/* && fc-cache -f
+RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin pps
+WORKDIR /app
+COPY --from=build /app.jar /app/app.jar
+USER 10001
+EXPOSE 8080
+ENV JAVA_TOOL_OPTIONS="-Xmx512m -XX:+ExitOnOutOfMemoryError"
+ENTRYPOINT ["java","-jar","/app/app.jar"]

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('문서 관리')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('kb')}"></aside>
+<main id="main">
+  <div class="row"><h1>문서 관리</h1><a class="btn" sec:authorize="hasAnyRole('AGENCY_ADMIN','ADMIN')" th:href="@{/kb/new}">자료 등록</a></div>
+  <div class="notice" th:unless="${configured}">기관특화 검색 서비스가 연결되지 않았습니다. 관리자가 <em>공용 연계 설정</em>에서 상태를 확인해야 합니다.</div>
+  <div th:replace="~{layout :: flash}"></div>
+  <form class="panel filters" method="get" th:action="@{/kb/docs}" role="search">
+    <div><label for="q">제목·파일명</label><input id="q" name="q" type="text" maxlength="100" th:value="${q}"></div>
+    <div><label for="k">종류</label><select id="k" name="kind"><option value="">전체</option><option value="a" th:selected="${kind=='a'}">조달 업무 자료</option><option value="b" th:selected="${kind=='b'}">나라장터 이용 자료</option></select></div>
+    <div><label for="s">상태</label><select id="s" name="status"><option value="">전체</option>
+      <option value="indexed" th:selected="${status=='indexed'}">검색 가능</option><option value="scheduled" th:selected="${status=='scheduled'}">처리 예약</option><option value="queued" th:selected="${status=='queued'}">대기</option>
+      <option value="running" th:selected="${status=='running'}">처리 중</option><option value="failed" th:selected="${status=='failed'}">실패</option><option value="disabled" th:selected="${status=='disabled'}">검색 제외</option></select></div>
+    <div><label for="v">공개</label><select id="v" name="visibility"><option value="">전체</option><option value="internal" th:selected="${visibility=='internal'}">내부 전용</option><option value="public" th:selected="${visibility=='public'}">공개</option></select></div>
+    <div class="end"><button type="submit">찾기</button></div>
+  </form>
+  <p class="mute">총 <strong th:text="${total}">0</strong>건</p>
+  <div class="tw"><table><caption class="skip">문서 목록</caption>
+    <thead><tr><th>제목</th><th class="c-st">종류</th><th class="c-st">상태</th><th class="c-st">공개</th><th class="c-num right">청크</th><th class="c-date">수정일</th></tr></thead><tbody>
+    <tr th:each="d : ${items}"><td><a th:href="@{/kb/docs/{i}(i=${d['doc_id']})}" th:text="${d['title']}"></a><span class="sub" th:text="${d['file_name']}"></span></td>
+      <td class="nw" th:text="${d['kind']=='a'} ? '업무' : '나라장터'"></td>
+      <td><span class="badge" th:classappend="${d['status']=='indexed'} ? 'st-APPLIED' : (${d['status']=='failed'} ? 'st-REJECTED' : 'st-SUBMITTED')"
+                th:text="${d['status']=='indexed'} ? '검색 가능' : (${d['status']=='failed'} ? '실패' : (${d['status']=='disabled'} ? '검색 제외' : (${d['status']=='running'} ? '처리 중' : (${d['status']=='queued'} ? '대기' : '처리 예약'))))"></span></td>
+      <td><span class="badge" th:classappend="${d['visibility']=='public'} ? 'st-APPLIED' : 'st-REJECTED'" th:text="${d['visibility']=='public'} ? '공개' : '내부'"></span></td>
+      <td class="right" th:text="${d['chunk_count']}"></td><td class="nw" th:text="${#strings.substring(d['updated_at'],0,10)}"></td></tr>
+    <tr th:if="${#lists.isEmpty(items)}"><td colspan="6" class="mute">문서가 없습니다.</td></tr>
+  </tbody></table></div>
+
+  <nav class="pager" aria-label="쪽 이동" th:if="${pages > 1}">
+    <a th:if="${page > 1}" th:href="@{/kb/docs(q=${q},kind=${kind},status=${status},visibility=${visibility},page=${page - 1})}">이전</a>
+    <span class="cur" th:text="${page} + ' / ' + ${pages}"></span>
+    <a th:if="${page < pages}" th:href="@{/kb/docs(q=${q},kind=${kind},status=${status},visibility=${visibility},page=${page + 1})}">다음</a>
+  </nav>
+</main></body></html>

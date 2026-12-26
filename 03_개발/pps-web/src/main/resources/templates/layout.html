@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:fragment="pagehead(title)">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title th:text="${title} + ' · G2B 업무지원 플랫폼'">G2B 업무지원 플랫폼</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <script th:src="@{/js/tables.js}" defer></script>
+</head>
+<body>
+<aside class="side" th:fragment="topnav(active)" aria-label="사이드바">
+  <a class="skip" href="#main">본문 바로가기</a>
+  <a class="brand" th:href="@{/}">
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 10h.01M15 10h.01"/></svg></span>
+    <span class="brand-text"><strong>G2B 업무지원 플랫폼</strong><small>업종 DB · 민원 상담 · 지식 자료</small></span>
+  </a>
+  <nav class="menu" aria-label="주 메뉴">
+    <th:block th:each="g : ${menu}">
+      <a class="top" th:if="${#lists.isEmpty(g['children'])}" th:href="${g['external']} ? ${g['href']} : @{${g['href']}}" th:attr="aria-current=${g['active']}?'page'" th:text="${g['title']}"></a>
+      <details th:unless="${#lists.isEmpty(g['children'])}" th:open="${g['open']}">
+        <summary th:text="${g['title']}"></summary>
+        <a th:each="c : ${g['children']}" th:href="${c['external']} ? ${c['href']} : @{${c['href']}}" th:attr="aria-current=${c['active']}?'page',target=${c['external']}?'_blank',rel=${c['external']}?'noopener'"><span th:text="${c['title']}"></span><span class="soon" th:if="${c['soon']}">준비 중</span></a>
+      </details>
+    </th:block>
+  </nav>
+  <div class="me" sec:authorize="isAnonymous()">
+    <div class="who"><strong th:text="${actorName != null} ? ${actorName} : '이름 없음'">이름</strong><small>처리자 이름 (로그인 없음)</small></div>
+    <a class="btn sm" th:href="@{/who}" th:text="${actorName != null} ? '바꾸기' : '이름 적기'">이름</a>
+    <a class="btn sm" th:href="@{/login}" title="업종DB 관리자·담당자 로그인">로그인</a>
+  </div>
+  <div class="me" sec:authorize="isAuthenticated()">
+    <div class="avatar" aria-hidden="true" sec:authentication="name">U</div>
+    <div class="who"><strong sec:authentication="name">user</strong><small sec:authentication="principal.authorities">ROLE</small></div>
+    <a class="icon-btn" th:href="@{/account/password}" title="비밀번호 변경" aria-label="비밀번호 변경">&#128273;</a>
+    <form th:action="@{/logout}" method="post"><button class="icon-btn" type="submit" title="로그아웃" aria-label="로그아웃"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5V3h4M16 17l5-5-5-5M21 12H9"/></svg></button></form>
+  </div>
+</aside>
+<div th:fragment="flash" th:remove="tag">
+  <div class="msg ok" role="status" th:if="${ok}" th:text="${ok}"></div>
+  <div class="msg err" role="alert" th:if="${error}" th:text="${error}"></div>
+</div>
+<nav class="pager" aria-label="쪽 이동" th:fragment="pager(pg, base)">
+  <span class="mute" th:text="${pg.total} + '건 · ' + ${pg.page} + '/' + ${pg.pages} + '쪽'"></span>
+  <a th:if="${pg.page > 1}" th:href="@{${base}(page=${pg.page - 1})}">이전</a>
+  <th:block th:each="n : ${#numbers.sequence(T(java.lang.Math).max(1, pg.page - 3), T(java.lang.Math).min(pg.pages, pg.page + 3))}">
+    <span class="cur" th:if="${n == pg.page}" aria-current="page" th:text="${n}"></span>
+    <a th:unless="${n == pg.page}" th:href="@{${base}(page=${n})}" th:text="${n}"></a>
+  </th:block>
+  <a th:if="${pg.page < pg.pages}" th:href="@{${base}(page=${pg.page + 1})}">다음</a>
+</nav>
+</body></html>

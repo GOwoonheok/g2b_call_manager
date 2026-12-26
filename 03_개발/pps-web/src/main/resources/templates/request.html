@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('변경 요청 상세')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('requests')}"></aside>
+<main id="main">
+  <p><a th:href="@{/requests}">← 변경 요청</a></p>
+  <div class="row"><h1 th:text="'CR-' + ${cr.id} + ' · ' + ${cr.req_type}"></h1><span class="badge" th:classappend="'st-' + ${cr.status}" th:text="${cr.status}"></span></div>
+  <div th:replace="~{layout :: flash}"></div>
+  <section class="panel" aria-labelledby="h1"><h2 id="h1">요청 내용</h2>
+    <table><tbody>
+      <tr><th>대상</th><td><a th:href="@{/industries/{c}(c=${cr.target_code4})}" th:text="${cr.target_code4}"></a><span th:if="${cr.target_code4_b != null}"> → <a th:href="@{/industries/{c}(c=${cr.target_code4_b})}" th:text="${cr.target_code4_b}"></a></span></td></tr>
+      <tr><th>사유</th><td th:text="${cr.reason}"></td></tr><tr><th>법령 근거</th><td th:text="${cr.legal_basis}"></td></tr>
+      <tr><th>시행일</th><td th:text="${cr.effective_date}"></td></tr>
+      <tr><th>작성자</th><td th:text="${cr.created_by}"></td></tr><tr><th>처리자</th><td th:text="${cr.decided_by}"></td></tr>
+      <tr><th>처리 의견</th><td th:text="${cr.decision_note}"></td></tr></tbody></table></section>
+  <section class="panel" th:unless="${#lists.isEmpty(warnings)}" aria-labelledby="hw"><h2 id="hw">확인할 경고 <span class="mute">(차단하지 않음)</span></h2><ul><li th:each="w : ${warnings}" th:text="${w}"></li></ul></section>
+  <section class="panel" th:unless="${#maps.isEmpty(after)}" aria-labelledby="h2"><h2 id="h2">변경 항목</h2>
+    <table class="diff"><thead><tr><th>항목</th><th>현재(요청 시점)</th><th>변경 후</th></tr></thead><tbody>
+      <tr th:each="e : ${after}"><td th:text="${labels.containsKey(e.key)} ? ${labels.get(e.key)} : ${e.key}"></td><td class="b" th:text="${before.get(e.key)}"></td><td class="a" th:text="${e.value}"></td></tr></tbody></table></section>
+  <section class="panel" aria-labelledby="hai"><h2 id="hai">AI 참고 의견 <span class="mute">(결정은 사람이 합니다)</span></h2>
+    <div th:unless="${#lists.isEmpty(cands)}"><p class="mute">닮은 기존 업종(이름 유사도)</p>
+      <ul><li th:each="h : ${cands}"><a th:href="@{/industries/{c}(c=${h.code4})}" th:text="${h.code4}"></a> <span th:text="${h.name}"></span> <span class="badge" th:text="'유사도 ' + ${h.score}"></span> <span class="mute" th:if="${h.status == 'DELETED'}">(삭제됨)</span></li></ul></div>
+    <form method="post" th:action="@{/requests/{id}/ai(id=${cr.id})}" sec:authorize="hasAnyRole('MANAGER','ADMIN')" th:if="${aiOn}"><button class="sec" type="submit">AI 의견 받기(로컬 모델, 수십 초 걸릴 수 있음)</button></form>
+    <p class="mute" th:unless="${aiOn}">AI 엔진이 꺼져 있습니다.</p>
+    <div class="ai-op" th:each="o : ${opinions}">
+      <span class="badge" th:classappend="${o.verdict == 'OK'} ? 'st-ACTIVE' : (${o.verdict == 'CHECK'} ? 'st-SUBMITTED' : 'st-DELETED')" th:text="${o.verdict == 'OK'} ? '문제 없어 보임' : (${o.verdict == 'CHECK'} ? '확인 필요' : 'AI 미검증')"></span>
+      <span class="mute" th:text="${o.model + ' · ' + o.created_by + ' · ' + #dates.format(o.created_at, 'yyyy-MM-dd HH:mm') + (o.dropped > 0 ? ' · 검증에서 버린 항목 ' + o.dropped : '')}"></span>
+      <ul><li th:each="r : ${aiSvc.reasonList(o)}" th:text="${r}"></li></ul>
+      <p th:if="${o.duplicate_of != null}">같은 업종으로 보이는 코드: <a th:href="@{/industries/{c}(c=${o.duplicate_of})}" th:text="${o.duplicate_of}"></a></p>
+      <p th:if="${o.name_suggestion != null}">업종명 제안: <strong th:text="${o.name_suggestion}"></strong></p></div>
+  </section>
+  <section class="panel" th:if="${cr.status == 'DRAFT' or cr.status == 'NEEDS_FIX'}" sec:authorize="hasAnyRole('MANAGER','ADMIN')">
+    <div class="row" th:if="${cr.created_by == me}"><a class="btn sec" th:href="@{/requests/{id}/edit(id=${cr.id})}">수정</a><form method="post" th:action="@{/requests/{id}/submit(id=${cr.id})}"><button type="submit">제출</button></form></div></section>
+  <section class="panel" th:if="${cr.status == 'SUBMITTED'}" sec:authorize="hasAnyRole('MANAGER','ADMIN')" aria-labelledby="h3">
+    <h2 id="h3">승인 처리</h2>
+    <p class="mute" th:if="${fourEyes and cr.created_by == me}">작성자와 승인자는 달라야 합니다(4-eyes). 다른 계정으로 처리하세요.</p>
+    <form method="post" th:action="@{/requests/{id}/decide(id=${cr.id})}">
+      <p><label for="nt">의견(반려·보완요청은 필수)</label><textarea id="nt" name="note"></textarea></p>
+      <div class="row"><button class="good" type="submit" name="decision" value="approve">승인(반영)</button>
+        <button class="sec" type="submit" name="decision" value="fix">보완 요청</button><button class="bad" type="submit" name="decision" value="reject">반려</button></div></form></section>
+  <section class="panel" aria-labelledby="h4"><h2 id="h4">처리 기록</h2>
+    <table><thead><tr><th>시각</th><th>사용자</th><th>작업</th><th>상세</th></tr></thead><tbody>
+      <tr th:each="a : ${audit}"><td th:text="${#dates.format(a.ts, 'yyyy-MM-dd HH:mm:ss')}"></td><td th:text="${a.actor}"></td><td th:text="${a.action}"></td><td th:text="${a.detail}"></td></tr></tbody></table></section>
+</main></body></html>

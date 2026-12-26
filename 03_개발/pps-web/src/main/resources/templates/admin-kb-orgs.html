@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: pagehead('기관 설정')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('kborg')}"></aside>
+<main id="main">
+  <h1>기관 설정</h1>
+  <p class="mute">지식관리에서 자료를 나눠 담는 기관입니다. 이 플랫폼은 기관 코드 <strong th:text="${mine}"></strong> 의 자료를 씁니다.</p>
+  <div class="notice" th:unless="${configured}">기관특화 검색 서비스가 연결되지 않았습니다.</div>
+  <div th:replace="~{layout :: flash}"></div>
+  <form class="panel" th:each="o : ${items}" method="post" th:action="@{/admin/kb/orgs/{c}(c=${o['org_code']})}">
+    <div class="row"><h2 th:text="${o['org_name']} + ' (' + ${o['org_code']} + ')'"></h2>
+      <span class="badge st-ACTIVE" th:if="${o['org_code'] == mine}">플랫폼 사용 중</span>
+      <span class="badge" th:text="'검색 가능 문서 ' + ${o['doc_count']}"></span></div>
+    <div class="fgrid">
+      <div><label th:for="'n' + ${o['org_code']}">기관 이름</label><input th:id="'n' + ${o['org_code']}" name="org_name" type="text" required maxlength="100" th:value="${o['org_name']}"></div>
+      <div><label th:for="'p' + ${o['org_code']}">공개 전화번호</label><input th:id="'p' + ${o['org_code']}" name="public_phones" type="text" th:value="${#strings.listJoin(o['public_phones'], ', ')}"><p class="hint">쉼표로 구분. 자료에서 가리지 않고 남길 대표 번호.</p></div>
+      <div><label th:for="'a' + ${o['org_code']}">자료 종류 A 이름</label><input th:id="'a' + ${o['org_code']}" name="kind_a_label" type="text" required maxlength="50" th:value="${o['kinds'][0]['label']}"></div>
+      <div><label th:for="'b' + ${o['org_code']}">자료 종류 B 이름</label><input th:id="'b' + ${o['org_code']}" name="kind_b_label" type="text" required maxlength="50" th:value="${o['kinds'][1]['label']}"></div>
+      <div><label th:for="'ad' + ${o['org_code']}">A 설명</label><textarea th:id="'ad' + ${o['org_code']}" name="kind_a_desc" rows="2" th:text="${o['kinds'][0]['description']}"></textarea></div>
+      <div><label th:for="'bd' + ${o['org_code']}">B 설명</label><textarea th:id="'bd' + ${o['org_code']}" name="kind_b_desc" rows="2" th:text="${o['kinds'][1]['description']}"></textarea></div>
+    </div>
+    <p><label><input type="checkbox" name="enabled" th:checked="${o['enabled']}"> 사용 (끄면 이 기관의 자료 관리가 모두 막힘)</label></p>
+    <div class="actions"><button type="submit">저장</button></div>
+  </form>
+  <details class="panel"><summary>기관 추가</summary>
+    <form method="post" th:action="@{/admin/kb/orgs}" class="mt">
+      <div class="fgrid">
+        <div><label for="nc">기관 코드</label><input id="nc" name="org_code" type="text" required pattern="[0-9]{1,20}"><p class="hint">숫자만 1~20자. 나중에 바꿀 수 없습니다.</p></div>
+        <div><label for="nn">기관 이름</label><input id="nn" name="org_name" type="text" required maxlength="100"></div>
+        <div><label for="na">자료 종류 A 이름</label><input id="na" name="kind_a_label" type="text" required maxlength="50" value="기관 업무 자료"></div>
+        <div><label for="nb">자료 종류 B 이름</label><input id="nb" name="kind_b_label" type="text" required maxlength="50" value="시스템 이용 자료"></div>
+        <div><label for="np">공개 전화번호</label><input id="np" name="public_phones" type="text"></div>
+      </div>
+      <input type="hidden" name="enabled" value="on">
+      <div class="actions"><button type="submit">추가</button></div>
+    </form></details>
+</main></body></html>

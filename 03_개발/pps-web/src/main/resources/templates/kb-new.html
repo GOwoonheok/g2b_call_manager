@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('자료 등록')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('kb')}"></aside>
+<main id="main">
+  <p><a th:href="@{/kb/docs}">← 문서 관리</a></p>
+  <h1>자료 등록</h1>
+  <div class="notice" th:unless="${configured}">기관특화 검색 서비스가 연결되지 않았습니다. 관리자가 <em>공용 연계 설정</em>에서 상태를 확인해야 합니다.</div>
+  <div th:replace="~{layout :: flash}"></div>
+  <form class="panel" method="post" enctype="multipart/form-data" data-upload th:action="@{/kb/docs(_csrf=${_csrf.token})}">
+    <p><label for="f">파일</label><input id="f" name="file" type="file" required accept=".pdf,.docx,.hwpx,.hwp,.xlsx,.xls,.csv,.txt,.md,.ppt,.pptx">
+      <span class="hint">pdf, docx, hwpx, hwp, xlsx, xls, csv, txt, md, ppt, pptx · 100MB 까지. 발표 자료(ppt·pptx)는 슬라이드의 글로 검색하고, 근거 보기에서 원본 슬라이드를 보여 줍니다.</span></p>
+    <div class="fgrid">
+      <div><label for="k">자료 종류</label><select id="k" name="kind" required>
+        <option value="a">조달 업무 자료 (내규·지침·상담 사례·FAQ)</option><option value="b">나라장터 이용 자료 (매뉴얼·화면 안내·오류 해결)</option></select></div>
+      <div><label for="t">제목 <span class="mute">(비우면 파일 이름)</span></label><input id="t" name="title" type="text" maxlength="200"></div>
+      <div><label for="c">분류</label><input id="c" name="category" type="text" maxlength="60"></div>
+      <div><label for="v">공개 구분</label><select id="v" name="visibility"><option value="internal">내부 전용 (상담사만)</option><option value="public">공개 (민원인 검색에도 나옴)</option></select></div>
+      <div><label for="r">처리 시점</label><select id="r" name="runMode"><option value="auto">자동 (파일 크기에 따라)</option><option value="now">바로 처리</option><option value="night">밤 처리 시간에</option></select>
+        <span class="hint" th:if="${now != null and now['enabled']}" th:text="'자동: ' + ${now['mb']} + 'MB 이하이고 청크 ' + ${now['chunks']} + '개 이하면 바로, 넘으면 밤(' + ${now['start']} + '부터)에 처리합니다.'"></span>
+        <span class="hint" th:if="${now != null and !now['enabled']}">바로 처리가 꺼져 있어 모두 밤에 처리합니다.</span>
+        <span class="hint"><a th:href="@{/kb/filesize}">파일 크기 설정</a></span></div>
+    </div>
+    <p><label><input type="checkbox" name="confirmDuplicate" value="true"> 같은 내용의 파일이 이미 있어도 등록</label>
+      <label><input type="checkbox" name="ocr" value="true"> 깨지는 쪽을 AI 로 읽어서 등록(글자 인식)</label>
+      <label><input type="checkbox" name="allowGarbled" value="true"> 글자가 깨지는 PDF 도 등록</label></p>
+    <p class="hint">글자 인식은 글이 깨지는 PDF 에만 적용됩니다. 깨지는 쪽만 AI 가 읽고 한 쪽에 15초쯤 걸리며, 끝나면 자동으로 등록됩니다. <a th:href="@{/kb/ocr}">글자 인식 작업 보기</a></p>
+    <p class="hint">법령·행정규칙 원문은 올리지 않습니다. 개인정보는 처리 과정에서 자동으로 가려지지만, 공개로 올리기 전에 직접 확인하세요.</p>
+    <div class="actions"><button type="submit" th:disabled="${!configured}">등록</button><a class="btn sec" th:href="@{/kb/docs}">취소</a></div>
+    <div class="upbox" aria-live="polite"></div>
+  </form>
+  <script th:src="@{/js/kb-upload.js}" defer></script>
+</main></body></html>

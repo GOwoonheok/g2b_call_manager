@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: pagehead(${p['title']})}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('hub-' + ${key})}"></aside>
+<main id="main">
+  <div class="row"><h1 th:text="${p['title']}"></h1><span class="badge st-SUBMITTED">준비 중</span></div>
+  <section class="panel attn">
+    <p th:text="${p['what']}"></p>
+    <h2>들어올 기능</h2><ul><li th:each="f : ${p['features']}" th:text="${f}"></li></ul>
+    <p class="hint">이 메뉴는 조달AI허브 기관특화 서비스(검색 API·자료 관리)를 플랫폼에 연결하는 자리입니다. 연동 방식(호출 주소·로그인 토큰)을 맞춘 뒤 열립니다.</p>
+  </section>
+</main></body></html>

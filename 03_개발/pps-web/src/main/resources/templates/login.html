@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: pagehead('로그인')}"></head>
+<body>
+<main class="auth" id="main">
+  <section class="auth-brand" aria-label="서비스 소개">
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 10h.01M15 10h.01"/></svg></span>
+    <h1>G2B 업무지원 플랫폼</h1>
+    <p>법령 개정과 업종 DB를 연결해, 변경이 필요한 업종을 찾고 검토·승인·반영까지 한 곳에서 관리합니다.</p>
+    <ul><li>법령 개정에 따른 업종 변경 후보 탐지</li><li>변경 내역 · 감사 기록</li><li>폐쇄망에서 동작하는 내부 AI 보조</li></ul>
+  </section>
+  <section class="auth-card">
+    <div class="panel">
+      <h2>담당자 로그인</h2>
+      <p class="msg err" role="alert" th:if="${param.manager}">업종 DB 를 바꾸려면 업종DB 관리자로 로그인해야 합니다.</p>
+      <p class="mute">조회와 민원·상담은 로그인 없이 씁니다. 업종 DB 의 신규등록·수정·삭제와 법령 업무함 처리는 업종DB 관리자로 로그인해야 합니다.</p>
+      <p><a class="btn sec" th:href="@{/}">로그인 없이 시작하기</a> <a th:href="@{/admin/login}">관리자 로그인</a></p>
+      <div class="msg err" role="alert" th:if="${param.error}">아이디 또는 비밀번호가 맞지 않습니다.</div>
+      <div class="msg ok" role="status" th:if="${param.logout}">로그아웃했습니다.</div>
+      <form th:action="@{/login}" method="post">
+        <p><label for="u">아이디</label><input id="u" name="username" type="text" autocomplete="username" required autofocus></p>
+        <p><label for="p">비밀번호</label><input id="p" name="password" type="password" autocomplete="current-password" required></p>
+        <button type="submit">로그인</button>
+      </form>
+    </div>
+  </section>
+</main>
+</body></html>

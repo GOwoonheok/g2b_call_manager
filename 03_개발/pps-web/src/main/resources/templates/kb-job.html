@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('작업 상세')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('kb')}"></aside>
+<main id="main">
+  <p><a th:href="@{/kb/jobs}">← 작업 이력</a></p>
+  <div class="row"><h1 th:text="'작업 ' + ${j['job_id']} + ' · ' + ${j['title']}"></h1>
+    <span class="badge" th:classappend="${j['status']=='done'} ? 'st-APPLIED' : (${j['status']=='failed'} ? 'st-REJECTED' : 'st-SUBMITTED')" th:text="${j['status']}"></span></div>
+  <div th:replace="~{layout :: flash}"></div>
+  <div class="msg err" th:if="${j['error_message'] != null}" th:text="${j['error_message']}"></div>
+  <div class="row mb" sec:authorize="hasAnyRole('AGENCY_ADMIN','ADMIN')">
+    <form th:if="${j['status']=='scheduled'}" th:action="@{/kb/jobs/{i}/run-now(i=${j['job_id']})}" method="post"><button type="submit">지금 처리</button></form>
+    <form th:if="${j['status']=='scheduled' or j['status']=='queued'}" th:action="@{/kb/jobs/{i}/cancel(i=${j['job_id']})}" method="post"><button class="sec" type="submit">취소</button></form>
+    <form th:if="${j['status']=='failed' and !j['retried']}" th:action="@{/kb/jobs/{i}/retry(i=${j['job_id']})}" method="post"><button type="submit">다시 시도</button></form>
+    <a class="btn sec" th:href="@{/kb/docs/{i}(i=${j['doc_id']})}">문서 보기</a>
+  </div>
+  <section class="panel" id="job-progress" th:if="${j['status']=='running' or j['status']=='queued' or j['status']=='scheduled'}" th:attr="data-url=@{/kb/jobs/{i}/progress(i=${j['job_id']})}">
+    <h2>진행률 <span class="mute">(자동으로 바뀝니다)</span></h2>
+    <div class="upbox"><progress max="100" value="0"></progress><span class="uppct">0%</span><span class="jobtxt hint">확인하는 중…</span></div>
+    <div class="jobsteps row"></div>
+  </section>
+  <script th:src="@{/js/kb-upload.js}" defer></script>
+  <section class="panel"><h2>처리 단계</h2>
+    <table><thead><tr><th>단계</th><th>상태</th><th>진행</th><th>결과</th></tr></thead><tbody>
+      <tr th:each="s : ${j['steps']}"><td th:text="${s['stage']}"></td>
+        <td><span class="badge" th:classappend="${s['status']=='done'} ? 'st-APPLIED' : (${s['status']=='failed'} ? 'st-REJECTED' : 'st-SUBMITTED')" th:text="${s['status']}"></span></td>
+        <td th:text="${s['progress']} + '%'" th:attr="data-step-pct=${s['stage']}"></td><td th:text="${s['message']}" th:attr="data-step-msg=${s['stage']}"></td></tr></tbody></table></section>
+  <section class="panel"><h2>로그</h2>
+    <p class="mute" th:if="${#lists.isEmpty(logs)}">로그가 없습니다.</p>
+    <ul class="feed"><li th:each="l : ${logs}"><span class="when" th:text="${#strings.substring(l['ts'],11,19)}"></span><span class="badge" th:if="${l['stage'] != null}" th:text="${l['stage']}"></span><a th:text="${l['message']}"></a></li></ul></section>
+</main></body></html>

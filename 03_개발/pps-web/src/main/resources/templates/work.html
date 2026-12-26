@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('법령 업무함')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('work')}"></aside>
+<main id="main">
+  <div class="row"><h1>법령 업무함</h1>
+    <a class="btn" th:if="${w.next != 0}" th:href="@{/work(stage=${w.next},from=${from},to=${to})}" th:text="'다음 할 일 → ' + (${w.next==3} ? '비교·판단 ' + ${w.c3} + '건' : (${w.next==2} ? '식별 결과 확인 ' + ${w.c2} + '건' : '승인·반영 ' + ${w.c4} + '건'))"></a></div>
+  <p class="mute">법제처의 제·개정 법령이 업종 DB에 미치는 영향을 <strong>수집 → 식별 → 비교·판단 → 승인·반영</strong> 순서로 처리합니다. 바뀐 조문 하나가 업무 한 묶음이고, 묶음을 열면 변경 전·후, AI 분석, 관련 업종, 업종 DB 반영 여부를 한 화면에서 봅니다.</p>
+  <div th:replace="~{layout :: flash}"></div>
+  <p class="mute">같은 내용을 날짜별 표(시행 법령 목록 · 업종 관련 법령 · 영향 업종 리스트 · 영향 업종 상세)로 보려면 <a th:href="@{/report}">AI 리포트</a>를 여세요. 두 화면은 같은 자료를 씁니다.</p>
+
+  <ol class="steps" aria-label="처리 단계">
+    <li><a th:href="@{/work(stage=1,from=${from},to=${to})}" th:attr="aria-current=${stage==1}?'step'" class="step"><b>① 수집</b><span th:text="'법령 ' + ${w.c1} + '건'"></span><small>법제처에서 받은 제·개정</small></a></li>
+    <li><a th:href="@{/work(stage=2,from=${from},to=${to})}" th:attr="aria-current=${stage==2}?'step'" class="step" th:classappend="${w.c2>0} ? 'todo' : ''"><b>② 식별</b><span th:text="${w.c2} + '건'"></span><small>키워드·AI 분석 중</small></a></li>
+    <li><a th:href="@{/work(stage=3,from=${from},to=${to})}" th:attr="aria-current=${stage==3}?'step'" class="step" th:classappend="${w.c3>0} ? 'todo' : ''"><b>③ 비교·판단</b><span th:text="${w.c3} + '건'"></span><small>담당자가 판정</small></a></li>
+    <li><a th:href="@{/work(stage=4,from=${from},to=${to})}" th:attr="aria-current=${stage==4}?'step'" class="step" th:classappend="${w.c4>0} ? 'todo' : ''"><b>④ 승인·반영</b><span th:text="${w.c4} + '건'"></span><small>요청서 제출·승인</small></a></li>
+    <li><a th:href="@{/work(stage=5,from=${from},to=${to})}" th:attr="aria-current=${stage==5}?'step'" class="step"><b>완료</b><span th:text="${w.c5} + '건'"></span><small>반영·반려·종료</small></a></li>
+  </ol>
+
+  <form class="filters" method="get" th:action="@{/work}" role="search">
+    <input type="hidden" name="stage" th:value="${stage}">
+    <div><label for="f">시작일</label><input id="f" type="date" name="from" th:value="${from}"></div>
+    <div><label for="t">종료일</label><input id="t" type="date" name="to" th:value="${to}"></div>
+    <div><label for="q">법령명 · 업종명</label><input id="q" name="q" th:value="${q}" maxlength="100"></div>
+    <div><label for="k">구분</label><select id="k" name="kind"><option value="">전체</option>
+      <option th:each="k : ${T(java.util.List).of('삭제','수정','신규','검토','확인')}" th:value="${k}" th:text="${k}" th:selected="${k==kind}"></option></select></div>
+    <div><button type="submit">조회</button></div></form>
+
+  <!-- ① 수집 -->
+  <section class="panel" th:if="${stage==1}">
+    <h2>① 수집 — 법제처에서 법령 받기</h2>
+    <p class="mute" th:text="${w.lastCollect != null} ? '마지막 호출: ' + ${#dates.format(w.lastCollect.ts,'MM-dd HH:mm')} + ' (' + ${w.lastCollect.status} + ')' : '아직 호출 기록이 없습니다.'"></p>
+    <div class="row" sec:authorize="hasAnyRole('MANAGER','ADMIN')">
+      <form th:action="@{/report/collect}" method="post"><input type="hidden" name="from" th:value="${from}"><input type="hidden" name="to" th:value="${to}"><button type="submit">법제처에서 가져오기</button></form>
+      <form th:if="${relayOn}" th:action="@{/report/relay}" method="post"><input type="hidden" name="from" th:value="${from}"><input type="hidden" name="to" th:value="${to}"><button class="sec" type="submit">개발용 중계로 가져오기</button></form>
+      <a class="btn sec" th:href="@{/detect/ingest}">법령 본문 붙여넣기</a>
+      <form th:action="@{/report/ai-batch}" method="post"><input type="hidden" name="from" th:value="${from}"><input type="hidden" name="to" th:value="${to}"><button class="sec" type="submit" th:disabled="${!aiOn}">AI 분석 시작</button></form></div>
+    <p class="hint">매일 오전에 자동으로도 가져옵니다. 직전 판이 저장돼 있어야 '무엇이 바뀌었는지'를 비교할 수 있습니다.</p>
+    <a class="btn sec" th:href="@{/report(tab='laws',from=${from},to=${to})}">받은 법령 목록 보기</a>
+    <h3 class="mt">업종 쪽 색인</h3>
+    <p class="mute" th:if="${refs != null}" th:text="'업종 ' + ${refs['industries']} + '건의 근거법령·관련규정에서 법령 ' + ${refs['laws']} + '종 · 조문 표기 ' + ${refs['refs']} + '건을 뽑아 두었습니다. 법령 표기를 읽지 못한 업종 ' + ${refs['unlinked']} + '건.'"></p>
+    <p class="mute" th:if="${emb != null and emb['enabled']}" th:text="'뜻 기준 유사 탐색: 켜짐 · 모델 ' + ${emb['model']} + ' · 업종 이름 벡터 ' + ${emb['stored']} + '건(아직 안 만든 업종 ' + ${emb['stale']} + '건) · 기준 점수 ' + ${emb['min']}"></p>
+    <p class="mute" th:if="${emb != null and !emb['enabled']}">뜻 기준 유사 탐색: 꺼짐(임베딩 서버 주소 미설정). 글자 기준(이름 일치)으로만 찾습니다.</p>
+    <form sec:authorize="hasAnyRole('MANAGER','ADMIN')" th:action="@{/work/rematch}" method="post"><button class="sec" type="submit">색인 다시 만들고 관련 업종 다시 찾기</button></form>
+  </section>
+
+  <!-- 바뀐 조문 묶음 -->
+  <section th:if="${cases != null}">
+    <div class="sec-h"><h2 th:text="${stage==5} ? '끝난 묶음' : '바뀐 조문별 할 일'"></h2><small th:text="${#lists.size(cases)} + '묶음'"></small></div>
+    <div class="tw"><table><caption class="skip">바뀐 조문 묶음</caption>
+      <thead><tr><th class="c-date">기준일</th><th>법령 · 바뀐 조문</th><th class="c-st">변경</th><th>관련 업종</th><th>AI 요약</th><th>진행</th></tr></thead><tbody>
+      <tr th:each="c : ${cases}">
+        <td class="nw" th:text="${c.rdate}"></td>
+        <td><a th:href="@{/work/case/{i}(i=${c.id},from=${from},to=${to})}" th:text="${c.law_name} + ' ' + ${c.label}"></a><span class="sub" th:if="${c.title != null}" th:text="${c.title}"></span></td>
+        <td><span class="badge" th:classappend="${c.change_type=='폐지' or c.change_type=='삭제'} ? 'st-REJECTED' : (${c.change_type=='미확인'} ? 'st-SUBMITTED' : 'st-INFO')" th:text="${c.change_type}"></span></td>
+        <td><strong th:text="${c.total} + '건'"></strong><span class="sub" th:text="(${c.exact} > 0 ? '조문 일치 ' + ${c.exact} + ' ' : '') + (${c.rule} > 0 ? '관련규정 ' + ${c.rule} + ' ' : '') + (${c.whole} > 0 ? '법 전체 ' + ${c.whole} + ' ' : '') + (${c.similar} > 0 ? '이름 일치 ' + ${c.similar} : '')"></span></td>
+        <td th:text="${!#strings.isEmpty(c.summary)} ? ${c.summary} : (${c.ai_status=='PENDING'} ? '분석 전' : (${c.ai_status=='RUNNING'} ? '분석 중' : '-'))"></td>
+        <td><span class="badge st-SUBMITTED" th:if="${c.todo > 0}" th:text="'판단 필요 ' + ${c.todo}"></span>
+          <span class="sub" th:text="(${c.hold} > 0 ? '보류 ' + ${c.hold} + ' ' : '') + (${c.waiting} > 0 ? '승인 대기 ' + ${c.waiting} + ' ' : '') + (${c.applied} > 0 ? '반영됨 ' + ${c.applied} + ' ' : '') + (${c.closed} > 0 ? '종료 ' + ${c.closed} : '')"></span></td></tr>
+      <tr th:if="${#lists.isEmpty(cases)}"><td colspan="6" class="mute">이 기간에 처리할 묶음이 없습니다.</td></tr></tbody></table></div>
+    <div class="sec-h"><h2>한 건씩 보기</h2><small>기존 업종 한 건, 신규 업종 후보 한 건이 한 줄입니다</small></div>
+  </section>
+
+  <!-- ②③④⑤ 목록 -->
+  <section th:if="${stage != 1}">
+    <p class="mute" th:if="${stage==2}">키워드·AI 분석이 끝나면 ③ 비교·판단으로 넘어갑니다. 'AI 분석 시작'은 ① 수집 단계에 있습니다.</p>
+    <p class="mute" th:if="${stage==4}">판정으로 만든 변경 요청서가 승인·반영을 기다리는 건입니다. 요청서 번호를 눌러 제출·승인하세요.</p>
+    <div class="tw"><table><thead><tr><th>구분</th><th>법령 · 조문</th><th>업종</th><th>변경 요약</th><th>상태</th></tr></thead><tbody>
+      <tr th:each="r : ${w.rows}">
+        <td><span class="badge" th:classappend="${r.kindKey=='삭제'} ? 'st-REJECTED' : (${r.kindKey=='수정'} ? 'st-SUBMITTED' : (${r.kindKey=='신규'} ? 'st-APPLIED' : 'st-INFO'))" th:text="${r.kind}"></span></td>
+        <td><a th:href="@{/work/{s}/{i}(s=${r.src},i=${r.id},from=${from},to=${to},q=${q},stage=${stage})}" th:text="${r.law}"></a><div class="hint" th:text="${r.article}"></div></td>
+        <td th:text="${r.name} + (${r.code4 != null} ? ' (' + ${r.code4} + ')' : '')"></td><td th:text="${r.what}"></td>
+        <td><span class="badge" th:text="${r.stage==2} ? '분석 중' : (${r.stage==3} ? (${r.status=='HOLD'} ? '보류' : '판단 필요') : (${r.stage==4} ? '승인 대기' : ${r.decisionKind != null ? r.decisionKind : '완료'}))"></span>
+          <a th:if="${r.crId != null}" th:href="@{/requests/{i}(i=${r.crId})}" th:text="'#' + ${r.crId} + (${r.crStatus != null} ? ' ' + ${r.crStatus} : '')"></a></td></tr>
+      <tr th:if="${#lists.isEmpty(w.rows)}"><td colspan="5" class="mute">이 단계에 처리할 건이 없습니다.</td></tr></tbody></table></div>
+  </section>
+</main></body></html>

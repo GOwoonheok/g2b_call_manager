@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('홈')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('home')}"></aside>
+<main id="main">
+  <div th:replace="~{layout :: flash}"></div>
+  <header class="hero">
+    <div>
+      <span class="hero-eyebrow" th:text="${#dates.format(#dates.createNow(), 'yyyy년 M월 d일')}"></span>
+      <h1>G2B 업무지원 플랫폼</h1>
+      <p>법령 변화 확인부터 업종 DB 반영, 민원 응답까지 조달 업무를 한 곳에서 처리합니다.</p>
+    </div>
+    <nav class="today" aria-label="오늘 할 일">
+      <a th:href="@{/work}"><b th:text="${dash.openTotal}">0</b><span>처리할 법령 영향 대상</span></a>
+      <a th:href="@{/dashboard}"><b th:text="${#lists.size(dash.unseen)}">0</b><span>확인하지 않은 리포트</span></a>
+      <a th:href="@{/requests}"><b th:text="${waiting}">0</b><span>승인 대기 요청</span></a>
+      <a th:href="@{/qna}"><b th:text="${qnaOpen}">0</b><span>응답 대기 민원</span></a>
+    </nav>
+  </header>
+
+  <div class="sec-h"><h2>알림</h2><small>공지사항과 최신 이슈</small><a th:href="@{/board}">게시판 전체 보기</a></div>
+  <div class="grid g2">
+    <section class="panel" aria-labelledby="h-notice"><div class="row"><h2 id="h-notice">공지사항</h2>
+        <a class="btn sec sm" sec:authorize="hasRole('ADMIN')" th:href="@{/board/new(kind='NOTICE')}">공지 쓰기</a></div>
+      <p class="mute" th:if="${#lists.isEmpty(notices)}">등록된 공지가 없습니다.</p>
+      <ul class="feed"><li th:each="p : ${notices}"><span class="badge st-SUBMITTED" th:if="${p.pinned}">고정</span>
+        <a th:href="@{/board/{i}(i=${p.id})}" th:text="${p.title}"></a><time th:text="${#dates.format(p.created_at, 'MM-dd')}"></time></li></ul></section>
+    <section class="panel" aria-labelledby="h-issue"><div class="row"><h2 id="h-issue">최신 이슈</h2>
+        <a class="btn sec sm" sec:authorize="hasAnyRole('REVIEWER','APPROVER','AGENT','AGENCY_ADMIN','ADMIN')" th:href="@{/board/new(kind='ISSUE')}">이슈 쓰기</a></div>
+      <p class="mute" th:if="${#lists.isEmpty(issues)}">등록된 이슈가 없습니다. 법령 개정, 제도 변경처럼 함께 알아야 할 내용을 올리세요.</p>
+      <ul class="feed"><li th:each="p : ${issues}"><a th:href="@{/board/{i}(i=${p.id})}" th:text="${p.title}"></a><time th:text="${#dates.format(p.created_at, 'MM-dd')}"></time></li></ul></section>
+  </div>
+
+  <div class="sec-h"><h2>서비스</h2><small>자주 쓰는 업무로 바로 이동합니다</small><a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/menu}">메뉴 관리</a></div>
+  <div class="mods">
+    <a class="mod" th:each="s : ${cards}" th:href="${s['external']} ? ${s['href']} : @{${s['href']}}" th:classappend="${s['soon']} ? 'is-soon' : ''">
+      <div class="mod-top"><span class="mod-mark" aria-hidden="true" th:text="${s['mark']}"></span><h3 th:text="${s['title']}"></h3></div>
+      <p th:text="${s['descr']}"></p>
+      <div class="mod-foot"><th:block th:if="${s['metric'] != null}"><b th:text="${s['metric']}"></b><span th:text="${s['metricLabel']}"></span></th:block>
+        <span class="go" th:text="${s['soon']} ? '준비 중' : '열기 →'"></span></div>
+    </a>
+  </div>
+
+  <div class="sec-h"><h2>서비스별 현황</h2><small>업종 DB · 민원 · 법령</small></div>
+  <div class="grid g3">
+    <section class="panel" aria-labelledby="h-ind"><div class="row"><h2 id="h-ind">업종 DB</h2><a th:href="@{/dashboard}">대시보드</a></div>
+      <table><tbody>
+        <tr><th>활성 업종</th><td class="right" th:text="${#numbers.formatInteger(sum.active,1,'COMMA')}"></td></tr>
+        <tr><th>변경 이력</th><td class="right" th:text="${#numbers.formatInteger(sum.history,1,'COMMA')}"></td></tr>
+        <tr><th>삭제 검토</th><td class="right" th:text="${dash.kinds['삭제']}"></td></tr>
+        <tr><th>수정 검토</th><td class="right" th:text="${dash.kinds['수정']}"></td></tr>
+        <tr><th>신규 등록 후보</th><td class="right" th:text="${dash.kinds['신규']}"></td></tr>
+      </tbody></table></section>
+    <section class="panel" aria-labelledby="h-qna"><div class="row"><h2 id="h-qna">최근 민원</h2><a th:href="@{/qna}">전체</a></div>
+      <p class="mute" th:if="${#lists.isEmpty(qna)}">등록된 민원이 없습니다.</p>
+      <ul class="feed"><li th:each="q : ${qna}"><span class="badge" th:classappend="${q.status=='OPEN'} ? 'st-SUBMITTED' : 'st-APPLIED'" th:text="${q.status=='OPEN'} ? '대기' : '응답'"></span>
+        <a th:href="@{/qna/{i}(i=${q.id})}" th:text="${q.question}"></a></li></ul></section>
+    <section class="panel" aria-labelledby="h-law"><div class="row"><h2 id="h-law">최근 받은 법령</h2><a th:href="@{/laws}">전체</a></div>
+      <p class="mute" th:if="${#lists.isEmpty(laws)}">받은 법령이 없습니다.</p>
+      <ul class="feed"><li th:each="l : ${laws}"><a th:href="@{/laws/{m}(m=${l.mst})}" th:text="${l.name}"></a><span class="when" th:text="${l.effective_date}"></span></li></ul></section>
+  </div>
+
+  <div class="grid g2">
+    <section class="panel" aria-labelledby="h-recent"><div class="row"><h2 id="h-recent">최근 업종 변경</h2><a th:href="@{/history}">전체</a></div>
+      <ul class="feed"><li th:each="h : ${recent}"><span class="badge" th:text="${h.change_type}"></span>
+        <a th:href="@{/industries/{c}(c=${h.code4})}" th:text="${h.industry_name} + ' (' + ${h.code4} + ')'"></a><span class="when" th:text="${h.change_date}"></span></li></ul></section>
+    <section class="panel" aria-labelledby="h-job"><div class="row"><h2 id="h-job">운영 현황</h2>
+        <form sec:authorize="hasAnyRole('MANAGER','ADMIN')" th:action="@{/work/run}" method="post"><button class="sec sm" type="submit">지금 실행</button></form></div>
+      <table><tbody>
+        <tr><th>법제처 연계</th><td><span class="badge" th:classappend="${dash.law.live} ? 'st-ACTIVE' : 'st-SUBMITTED'" th:text="${dash.law.live} ? '사용 중' : (${dash.law.enabled} ? '인증값 없음' : '꺼짐')"></span></td></tr>
+        <tr><th>AI 엔진</th><td><span class="badge" th:classappend="${dash.aiOn} ? 'st-ACTIVE' : 'st-SUBMITTED'" th:text="${dash.aiOn} ? ${dash.profile} : '꺼짐'"></span></td></tr>
+        <tr th:each="j, st : ${dash.jobs}" th:if="${st.index < 2}"><th th:text="${j.job}"></th><td><span class="badge" th:classappend="${j.status=='OK'} ? 'st-APPLIED' : (${j.status=='FAILED'} ? 'st-REJECTED' : 'st-SUBMITTED')" th:text="${j.status=='OK'} ? '완료' : (${j.status=='FAILED'} ? '실패' : (${j.status=='SKIPPED'} ? '건너뜀' : '실행 중'))"></span>
+          <span class="hint" th:text="${#dates.format(j.started_at, 'MM-dd HH:mm')}"></span></td></tr>
+      </tbody></table>
+      <p class="hint">매일 06:00 법제처 수집, 06:30 식별·AI 분석이 자동으로 돌아갑니다.</p></section>
+  </div>
+</main>
+</body></html>

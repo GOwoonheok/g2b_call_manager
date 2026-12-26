@@ -1,0 +1,26 @@
+[Unit]
+Description=PPS 업종 DB - PostgreSQL
+
+[Container]
+ContainerName=pps-db
+Image=docker.io/library/postgres:16
+Network=pps-back.network
+Volume=pps-db-data.volume:/var/lib/postgresql/data
+Environment=POSTGRES_DB=pps
+Environment=POSTGRES_USER=pps_app
+Environment=POSTGRES_PASSWORD_FILE=/run/secrets/pg_pw
+Secret=pps_db_password,target=pg_pw
+NoNewPrivileges=true
+PodmanArgs=--memory=1g
+PodmanArgs=--pids-limit=300
+HealthCmd=pg_isready -U pps_app -d pps
+HealthInterval=10s
+HealthRetries=6
+LogDriver=journald
+
+[Service]
+Restart=always
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

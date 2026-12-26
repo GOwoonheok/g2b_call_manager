@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('법령 업무함 · 바뀐 조문')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('work')}"></aside>
+<main id="main">
+  <div class="row"><h1 th:text="${ch.law_name} + ' ' + ${ch.label}"></h1>
+    <span class="badge" th:classappend="${ch.change_type=='폐지' or ch.change_type=='삭제'} ? 'st-REJECTED' : (${ch.change_type=='미확인'} ? 'st-SUBMITTED' : 'st-INFO')" th:text="${ch.change_type}"></span>
+    <a class="btn sec" th:href="@{/work(from=${from},to=${to})}">← 업무함</a></div>
+  <p class="mute" th:text="'기준일 ' + ${ch.rdate} + (${ch.amendment_type != null and !#strings.isEmpty(ch.amendment_type)} ? ' · ' + ${ch.amendment_type} : '') + (${ch.title != null and !#strings.isEmpty(ch.title)} ? ' · ' + ${ch.title} : '')"></p>
+  <div th:replace="~{layout :: flash}"></div>
+
+  <div class="cmp-grid">
+    <!-- ① 무엇이 바뀌었나 -->
+    <section class="panel" aria-labelledby="k1"><h2 id="k1">① 무엇이 바뀌었나</h2>
+      <p class="mute" th:if="${ch.change_type=='미확인'}">법령이 개정됐지만 어느 조문이 바뀌었는지 확인하지 못했습니다(직전 판이 저장돼 있지 않고 신구조문대비도 받지 못함). 아래 업종이 적어 둔 조문이 바뀌었는지 원문으로 확인하세요.</p>
+      <p class="mute" th:if="${ch.change_type=='폐지'}">이 법령은 폐지되었습니다. 이 법령을 적어 둔 업종을 삭제하거나 근거를 바꿔야 하는지 확인하세요.</p>
+      <p th:if="${ch.change_type=='전체'}" th:text="${ch.new_text}"></p>
+      <div class="cmp" th:if="${ch.change_type=='개정' or ch.change_type=='신설' or ch.change_type=='삭제'}">
+        <div class="cmp-h">변경 전</div><p th:if="${#lists.isEmpty(oldSegs)}" class="mute">(없음 — 새로 생긴 조문)</p>
+        <p><span th:each="s : ${oldSegs}" th:class="${s.k == 'del'} ? 'seg-del' : ''" th:text="${s.t} + ' '"></span></p>
+        <div class="cmp-h">변경 후</div><p th:if="${#lists.isEmpty(newSegs)}" class="mute">(없음 — 삭제된 조문)</p>
+        <p><span th:each="s : ${newSegs}" th:class="${s.k == 'ins'} ? 'seg-ins' : ''" th:text="${s.t} + ' '"></span></p></div>
+      <p class="hint" th:text="${ch.basis=='oldnew'} ? '출처: 법제처 신구조문대비' : (${ch.basis=='compare'} ? '출처: 이 시스템에 저장된 직전 판과 비교' : '')"></p>
+      <p><a class="btn sec sm" th:href="@{/laws/{m}(m=${ch.mst})}">법령 조문 보기</a></p>
+    </section>
+
+    <!-- ② AI 분석 -->
+    <section class="panel" aria-labelledby="k2"><h2 id="k2">② AI 분석 <span class="mute">(조문 하나에 한 번 · 결정은 사람이 합니다)</span></h2>
+      <div th:if="${ch.ai_status=='DONE'}">
+        <p th:text="${ai.path('summary').asText()}"></p>
+        <p class="quote" th:if="${!#strings.isEmpty(ai.path('evidence').asText())}" th:text="${ai.path('evidence').asText()}"></p>
+        <p class="hint" th:text="'업종별 판단 ' + ${ai.path('judged').asInt()} + '건 / 관련 업종 ' + ${ai.path('total').asInt()} + '건 · ' + ${ch.ai_model} + ' · ' + ${ch.ai_note}"></p></div>
+      <p class="mute" th:if="${ch.ai_status!='DONE'}" th:text="${ch.ai_status=='PENDING'} ? '아직 분석하지 않았습니다.' : (${ch.ai_status=='RUNNING'} ? '분석 중입니다. 잠시 뒤 새로고침하세요.' : (${ch.ai_note != null} ? ${ch.ai_note} : '분석하지 않는 묶음입니다.'))"></p>
+      <form th:if="${aiOn and (ch.change_type=='개정' or ch.change_type=='신설' or ch.change_type=='삭제')}" sec:authorize="hasAnyRole('MANAGER','ADMIN')" method="post" th:action="@{/work/case/{i}/ai(i=${ch.id})}">
+        <button class="sec sm" type="submit" th:text="${ch.ai_status=='DONE'} ? 'AI 다시 분석' : 'AI 분석 실행 (수십 초)'"></button></form>
+    </section>
+  </div>
+
+  <!-- ③ 관련 업종 · 처리 · 업종 DB 반영 확인 -->
+  <div class="sec-h"><h2>③ 관련 업종 <span th:text="${#lists.size(targets)} + '건'"></span></h2>
+    <small th:text="'판단 전 ' + ${cnt['NONE']} + ' · 보류 ' + ${cnt['HOLD']} + ' · 요청서 초안 ' + ${cnt['DRAFT']} + ' · 승인 대기 ' + (${cnt['WAIT']} + ${cnt['FIX']}) + ' · 반영됨 ' + ${cnt['APPLIED']} + ' · 종료 ' + (${cnt['CLOSED']} + ${cnt['REJECTED']}) + (${cnt['DIFF']} > 0 ? ' · 값 불일치 ' + ${cnt['DIFF']} : '')"></small></div>
+  <form method="post" th:action="@{/work/case/{i}/bulk(i=${ch.id})}">
+    <div class="tw"><table data-nopage><caption class="skip">관련 업종과 처리 상태</caption>
+      <thead><tr><th class="c-num"><input type="checkbox" data-checkall aria-label="모두 고르기"></th><th>업종</th><th>왜 관련 있나</th><th>AI 판단</th><th>처리</th><th>업종 DB 반영 확인</th><th class="c-act">열기</th></tr></thead><tbody>
+      <tr th:each="t : ${targets}">
+        <td><input type="checkbox" name="ids" th:value="${t.id}" th:disabled="${t.status != 'NEW' and t.status != 'HOLD'}" th:attr="aria-label=${t.code4} + ' 고르기'"></td>
+        <td><a th:href="@{/industries/{c}(c=${t.code4})}" th:text="${t.code4}"></a> <span th:text="${t.industry_name}"></span>
+          <span class="sub" th:text="'근거법령: ' + ${t.basis_law}"></span></td>
+        <td><span class="badge" th:classappend="${t.link=='EXACT'} ? 'st-SUBMITTED' : (${t.link=='SIMILAR'} ? 'st-INFO' : '')"
+                  th:text="${t.link=='EXACT'} ? '조문 일치' : (${t.link=='RULE'} ? '관련규정' : (${t.link=='LAW'} ? '법 전체 근거' : '이름 일치 ' + ${#numbers.formatDecimal(t.score * 100, 1, 0)} + '%'))"></span>
+          <span class="sub" th:text="${t.link_note}"></span></td>
+        <td><span th:if="${t.ai_status=='DONE'}" class="badge" th:classappend="${t.aiNeeds} ? 'st-SUBMITTED' : 'st-ACTIVE'" th:text="${t.aiNeeds} ? '변경 제안' : '변경 불필요'"></span>
+          <span th:if="${t.ai_status!='DONE'}" class="mute" th:text="${t.ai_status=='PENDING'} ? '분석 전' : (${t.ai_status=='RUNNING'} ? '분석 중' : '분석 없음')"></span>
+          <span class="sub" th:each="c : ${t.aiChanges}" th:text="${c}"></span><span class="sub" th:text="${t.aiReason}"></span></td>
+        <td><span class="badge" th:text="${t.status=='NEW'} ? '판단 필요' : (${t.status=='HOLD'} ? '보류' : (${t.decision_kind != null} ? ${t.decision_kind} : '완료'))"></span>
+          <span class="sub" th:if="${t.decided_by != null}" th:text="${t.decided_by} + (${t.decision_note != null} ? ' · ' + ${t.decision_note} : '')"></span></td>
+        <td><span class="badge" th:classappend="${t.verify['state']=='APPLIED'} ? 'st-APPLIED' : (${t.verify['state']=='DIFF' or t.verify['state']=='REJECTED'} ? 'st-REJECTED' : (${t.verify['state']=='WAIT' or t.verify['state']=='DRAFT' or t.verify['state']=='FIX'} ? 'st-SUBMITTED' : ''))" th:text="${t.verify['text']}"></span>
+          <span class="sub" th:each="x : ${t.verify['items']}" th:text="${x['label']} + ': ' + ${x['before']} + ' → ' + ${x['want']} + (${x['ok']} ? '  ✔ 지금 값 일치' : '  (지금 값: ' + ${x['now']} + ')')"></span>
+          <a th:if="${t.verify['crId'] != null}" th:href="@{/requests/{i}(i=${t.verify['crId']})}" th:text="'요청서 #' + ${t.verify['crId']}"></a></td>
+        <td><a class="btn sec sm" th:href="@{/work/imp/{i}(i=${t.id},from=${from},to=${to})}">항목별 처리</a></td></tr>
+      <tr th:if="${#lists.isEmpty(targets)}"><td colspan="7" class="mute">관련 업종이 없습니다.</td></tr></tbody></table></div>
+    <div class="panel mt" sec:authorize="hasAnyRole('MANAGER','ADMIN')">
+      <p><label for="bn">사유 / 메모 (반려는 4자 이상 필수)</label><input id="bn" name="note" maxlength="300"></p>
+      <div class="actions"><button type="submit" name="act" value="accept">고른 업종: AI 추천대로 반영</button>
+        <button class="sec" type="submit" name="act" value="nochange">변경 없음으로 종료</button>
+        <button class="sec" type="submit" name="act" value="hold">보류</button>
+        <button class="bad" type="submit" name="act" value="reject">반려</button></div>
+      <p class="hint">추천대로 반영하면 업종 DB 가 <strong>바로 바뀌고</strong> 변경 내역에 남습니다. 결과는 위 표의 ‘업종 DB 반영 확인’ 칸에 나타납니다. 값을 직접 고치려면 ‘항목별 처리’를 여세요.</p>
+    </div>
+  </form>
+  <script th:src="@{/js/bulk.js}" defer></script>
+</main></body></html>

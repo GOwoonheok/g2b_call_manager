@@ -1,0 +1,27 @@
+# 다른 담당자의 별도 저장소
+99_PPS_AI/
+# 비밀값·실행 데이터(올리지 않음)
+03_개발/.dev-secrets/
+03_개발/.dev-agency/
+# 대상 사이트에서 가져온 수집 원본(참고용, 올리지 않음)
+01_소스분석/_수집원본/
+01_소스분석/*.tsv
+03_개발/data/*.tsv
+# 만들어지는 것
+target/
+03_개발/graphify-out/
+
+.claude/
+*.log
+NUL
+03_개발?/
+# 경로가 잘못 풀려 생긴 비밀값 사본
+03_개발/c/
+*.lock
+# 어느 위치에 있든 비밀값 폴더·파일은 올리지 않는다
+.dev-secrets/
+**/.dev-secrets/**
+*_password
+*_secret
+*_token
+secret_key

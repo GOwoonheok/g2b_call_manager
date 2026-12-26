@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('민원 Q&A')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('qna')}"></aside>
+<main id="main">
+  <div class="row"><h1>민원 Q&amp;A</h1><a class="btn" sec:authorize="hasAnyRole('REVIEWER','AGENT','AGENCY_ADMIN','ADMIN')" th:href="@{/qna/new}">신규 Q&amp;A 등록</a></div>
+  <p class="mute">민원 문의와 응답을 쌓아 두고, 비슷한 문의가 오면 과거 응답을 참고합니다. 등록할 때 AI 가 답변 초안을 만들어 줍니다(담당자가 확인·수정).</p>
+  <div th:replace="~{layout :: flash}"></div>
+  <div class="chips mb">
+    <a class="chip" th:classappend="${status==''} ? 'on' : ''" th:href="@{/qna}">전체 <strong th:text="${counts.OPEN + counts.ANSWERED}"></strong></a>
+    <a class="chip" th:classappend="${status=='OPEN'} ? 'on' : ''" th:href="@{/qna(status='OPEN')}">응답 대기 <strong th:text="${counts.OPEN}"></strong></a>
+    <a class="chip" th:classappend="${status=='ANSWERED'} ? 'on' : ''" th:href="@{/qna(status='ANSWERED')}">응답 완료 <strong th:text="${counts.ANSWERED}"></strong></a></div>
+  <form class="filters" method="get" th:action="@{/qna}" role="search">
+    <input type="hidden" name="status" th:value="${status}">
+    <div><label for="q">문의·응답 내용</label><input id="q" name="q" th:value="${q}" maxlength="100"></div>
+    <div><label for="i">업종(코드 또는 이름)</label><input id="i" name="industry" th:value="${industry}" maxlength="100"></div>
+    <div><label for="f">수정일 시작</label><input id="f" type="date" name="from" th:value="${from}"></div>
+    <div><label for="t">수정일 종료</label><input id="t" type="date" name="to" th:value="${to}"></div>
+    <div><button type="submit">조회</button></div></form>
+  <p class="mute" th:text="'총 ' + ${total} + '건'"></p>
+  <div class="tw"><table><thead><tr><th>번호</th><th>문의처</th><th>업종</th><th>문의 사항</th><th>상태</th><th>수정일</th></tr></thead><tbody>
+    <tr th:each="r : ${rows}"><td th:text="${r.id}"></td><td th:text="${r.org}"></td>
+      <td><span th:if="${r.industry_code4 != null}" th:text="${r.industry_code4} + ' ' + ${r.industry_name}"></span></td>
+      <td><a th:href="@{/qna/{i}(i=${r.id})}" th:text="${#strings.abbreviate(r.question, 70)}"></a> <span class="badge st-INFO" th:if="${r.ai_used}">AI 초안</span></td>
+      <td><span class="badge" th:classappend="${r.status=='ANSWERED'} ? 'st-APPLIED' : 'st-SUBMITTED'" th:text="${r.status=='ANSWERED'} ? '응답 완료' : '응답 대기'"></span></td>
+      <td th:text="${#dates.format(r.updated_at, 'yyyy-MM-dd')}"></td></tr>
+    <tr th:if="${#lists.isEmpty(rows)}"><td colspan="6" class="mute">조건에 맞는 문의가 없습니다.</td></tr></tbody></table></div>
+  <div class="pn" th:if="${pages > 1}">
+    <a class="btn sec" th:if="${page > 0}" th:href="@{/qna(q=${q},industry=${industry},status=${status},page=${page-1})}">‹ 이전</a><span th:text="${page+1} + ' / ' + ${pages}"></span>
+    <a class="btn sec" th:if="${page + 1 < pages}" th:href="@{/qna(q=${q},industry=${industry},status=${status},page=${page+1})}">다음 ›</a></div>
+</main></body></html>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: pagehead('근거 보기')}"></head>
+<body class="viewer">
+<main id="main" th:with="real=${(byPage and pdf) or slideMode}">
+  <header class="vbar">
+    <div class="vtitle"><strong th:text="${d['title']}"></strong>
+      <span class="badge" th:classappend="${d['visibility']=='public'} ? 'st-APPLIED' : 'st-REJECTED'" th:text="${d['visibility']=='public'} ? '공개' : '내부 전용'"></span>
+      <span class="hint" th:text="${srcName}"></span></div>
+    <nav class="pager" aria-label="쪽 이동">
+      <a id="prev" th:if="${page > 1 and byPage}" th:href="@{/consult/view/{i}(i=${d['doc_id']},version=${ver},chunk=${chunk},dp=${page - 1},z=${z})}">← 이전 쪽</a>
+      <a id="prev" th:if="${page > 1 and !byPage}" th:href="@{/consult/view/{i}(i=${d['doc_id']},version=${ver},chunk=${chunk},p=${page - 1})}">← 이전 쪽</a>
+      <span class="cur" th:text="${page} + ' / ' + ${pages} + (${byPage} ? ' 쪽' : '')"></span>
+      <a id="next" th:if="${page < pages and byPage}" th:href="@{/consult/view/{i}(i=${d['doc_id']},version=${ver},chunk=${chunk},dp=${page + 1},z=${z})}">다음 쪽 →</a>
+      <a id="next" th:if="${page < pages and !byPage}" th:href="@{/consult/view/{i}(i=${d['doc_id']},version=${ver},chunk=${chunk},p=${page + 1})}">다음 쪽 →</a>
+    </nav>
+    <div class="actions">
+      <a class="btn sec sm" th:if="${real and z == 1}" th:href="@{/consult/view/{i}(i=${d['doc_id']},version=${ver},chunk=${chunk},dp=${page},z=2)}">크게</a>
+      <a class="btn sec sm" th:if="${real and z == 2}" th:href="@{/consult/view/{i}(i=${d['doc_id']},version=${ver},chunk=${chunk},dp=${page},z=1)}">보통 크기</a>
+      <a class="btn sec sm" th:if="${slideMode}" th:href="@{/consult/slide/{i}/file(i=${d['doc_id']},version=${ver})}">원본 발표 자료</a>
+      <a class="btn sec sm" th:if="${viewable and !slideMode}" target="_blank" rel="noopener"
+         th:href="@{/consult/open/{i}(i=${d['doc_id']},version=${ver})} + (${real} ? '#page=' + ${page} : '')">원본 파일</a>
+      <a class="btn sec sm" th:unless="${slideMode}" th:href="@{/consult/open/{i}(i=${d['doc_id']},version=${ver},dl=true)}">내려받기</a>
+    </div>
+  </header>
+
+  <div class="vpage" th:if="${real}" th:classappend="${z == 2} ? 'big'">
+    <img th:unless="${slideMode}" th:src="@{/consult/page/{i}(i=${d['doc_id']},version=${ver},n=${page},z=${z})}" th:alt="${d['title']} + ' ' + ${page} + '쪽 원본'">
+    <img th:if="${slideMode}" th:src="@{/consult/slide/{i}(i=${d['doc_id']},version=${ver},n=${page},z=${z})}" th:alt="${d['title']} + ' 슬라이드 ' + ${page}">
+  </div>
+
+  <p class="hint vnote" th:unless="${real}">이 자료는 쪽 그림으로 보여 줄 수 없는 형식이라(PDF 가 아님) 처리된 본문 글을 보여 줍니다. 색으로 표시된 곳이 검색에서 찾은 근거입니다.</p>
+
+  <details class="vtext" th:open="${!real}">
+    <summary th:text="${real} ? '이 쪽에서 찾은 글 보기 (검색에 쓰인 본문, 개인정보 가림)' : '본문'"></summary>
+    <p class="mute" th:if="${#lists.isEmpty(items)}">이 쪽에는 글이 없습니다(그림이나 빈 쪽).</p>
+    <section class="panel chunk" th:each="c : ${items}" th:classappend="${chunk != null and c['chunk_no'] == chunk} ? 'hit'" th:id="${!real and chunk != null and c['chunk_no'] == chunk} ? 'hit' : 'c' + ${c['chunk_no']}">
+      <div class="row"><strong th:text="'#' + ${c['chunk_no']}"></strong>
+        <span class="badge st-ACTIVE" th:if="${chunk != null and c['chunk_no'] == chunk}">찾은 근거</span>
+        <span class="hint" th:text="(${c['page'] != null} ? ${c['page']} + '쪽' : '') + (${c['sheet'] != null} ? ' · ' + ${c['sheet']} : '') + (${!#strings.isEmpty(c['section_path'])} ? ' · ' + ${c['section_path']} : '')"></span></div>
+      <div class="post-body" th:text="${c['text']}"></div>
+    </section>
+  </details>
+  <script th:src="@{/js/viewer.js}" defer></script>
+</main></body></html>

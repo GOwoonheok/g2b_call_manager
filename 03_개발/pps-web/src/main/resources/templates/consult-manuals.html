@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: pagehead('매뉴얼 찾기')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('manuals')}"></aside>
+<main id="main">
+  <div class="row"><h1>매뉴얼 찾기</h1><a class="btn sec" th:href="@{/consult}">기관 상담 질문</a></div>
+  <div class="notice" th:unless="${configured}">기관특화 검색 서비스가 아직 연결되지 않았습니다. 관리자가 <em>공용 연계 설정</em>에서 연결 상태를 확인해야 합니다.</div>
+  <div class="msg err" role="alert" th:if="${error}" th:text="${error}"></div>
+  <form class="panel filters" method="get" th:action="@{/consult/manuals}" role="search">
+    <div><label for="q">제목·파일명</label><input id="q" name="q" type="text" maxlength="100" th:value="${q}"></div>
+    <div><label for="k">자료 종류</label><select id="k" name="kind"><option value="">전체</option>
+      <option value="a" th:selected="${kind == 'a'}">조달 업무 자료</option><option value="b" th:selected="${kind == 'b'}">나라장터 이용 자료</option></select></div>
+    <div class="end"><button type="submit">찾기</button></div>
+  </form>
+  <p class="mute">총 <strong th:text="${total}">0</strong>건</p>
+  <div class="tw"><table><caption class="skip">매뉴얼 목록</caption>
+    <thead><tr><th>제목</th><th class="c-st">종류</th><th>분류</th><th class="c-st">공개</th><th class="c-num right">쪽</th><th class="c-date">수정일</th><th class="c-act">열기</th></tr></thead><tbody>
+    <tr th:each="d : ${items}">
+      <td><a target="_blank" rel="noopener" data-popup="1" th:href="@{/consult/view/{i}(i=${d['doc_id']},version=${d['version']})}" th:text="${d['title']}"></a><span class="sub" th:text="${d['file_name']}"></span></td>
+      <td class="nw" th:text="${d['kind'] == 'a'} ? '업무' : '나라장터'"></td><td th:text="${d['category'] != null} ? ${d['category']} : '-'"></td>
+      <td><span class="badge" th:classappend="${d['visibility'] == 'public'} ? 'st-APPLIED' : 'st-REJECTED'" th:text="${d['visibility'] == 'public'} ? '공개' : '내부'"></span></td>
+      <td class="right" th:text="${d['pages'] != null} ? ${d['pages']} : '-'"></td><td class="nw" th:text="${#strings.substring(d['updated_at'],0,10)}"></td>
+      <td class="nw"><a class="btn sec sm" target="_blank" rel="noopener" data-popup="1" th:href="@{/consult/view/{i}(i=${d['doc_id']},version=${d['version']})}">보기</a>
+        <a class="btn sec sm" th:if="${d['download_url'] != null}" th:href="@{/consult/open/{i}(i=${d['doc_id']},version=${d['version']},dl=true)}">받기</a></td></tr>
+    <tr th:if="${#lists.isEmpty(items)}"><td colspan="7" class="mute">자료가 없습니다.</td></tr>
+  </tbody></table></div>
+
+  <nav class="pager" aria-label="쪽 이동" th:if="${pages > 1}">
+    <a th:if="${page > 1}" th:href="@{/consult/manuals(q=${q},kind=${kind},page=${page - 1})}">이전</a>
+    <span class="cur" th:text="${page} + ' / ' + ${pages}"></span>
+    <a th:if="${page < pages}" th:href="@{/consult/manuals(q=${q},kind=${kind},page=${page + 1})}">다음</a>
+  </nav>
+  <script th:src="@{/js/viewer.js}" defer></script>
+</main></body></html>

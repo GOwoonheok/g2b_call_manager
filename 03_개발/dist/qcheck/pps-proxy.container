@@ -1,0 +1,23 @@
+[Unit]
+Description=PPS 업종 DB - TLS 프록시(6443)
+After=pps-web.service
+Requires=pps-web.service
+
+[Container]
+ContainerName=pps-proxy
+Image=localhost/pps-proxy:0.1.0
+Network=pps-front.network
+PublishPort=6443:8443
+Volume=/srv/pps/tls:/etc/pps/tls:ro,Z
+ReadOnly=true
+Tmpfs=/tmp
+NoNewPrivileges=true
+DropCapability=ALL
+PodmanArgs=--memory=256m
+LogDriver=journald
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

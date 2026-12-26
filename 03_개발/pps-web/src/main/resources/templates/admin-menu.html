@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: pagehead('메뉴 관리')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('menu')}"></aside>
+<main id="main">
+  <div class="row"><h1>메뉴 관리</h1><a class="btn" th:href="@{/admin/menu/new}">메뉴 추가</a></div>
+  <p class="mute">왼쪽 메뉴와 메인 화면의 서비스 카드를 여기서 정합니다. 새 서비스는 하위 메뉴로 추가하고 '메인 카드'를 켜면 메인 화면에 나타납니다. 저장하면 바로 반영됩니다.</p>
+  <div th:replace="~{layout :: flash}"></div>
+  <div class="tw"><table><caption class="skip">메뉴 목록</caption>
+    <thead><tr><th>순서</th><th>메뉴</th><th>주소</th><th>보이는 대상</th><th>상태</th><th>메인 카드</th><th>사용</th><th>작업</th></tr></thead><tbody>
+    <tr th:each="r : ${rows}">
+      <td th:text="${r.sort_no}"></td>
+      <td><strong th:if="${r.parent_id == null}" th:text="${r.title}"></strong><span th:unless="${r.parent_id == null}" th:text="'└ ' + ${r.title}"></span></td>
+      <td><code th:text="${r.href}"></code></td>
+      <td th:text="${aud[r.audience]}"></td>
+      <td><span class="badge" th:classappend="${r.status=='READY'} ? 'st-APPLIED' : 'st-SUBMITTED'" th:text="${r.status=='READY'} ? '사용' : '준비 중'"></span></td>
+      <td th:text="${r.show_home} ? '표시' : '-'"></td>
+      <td><span class="badge" th:classappend="${r.enabled} ? 'st-ACTIVE' : 'st-REJECTED'" th:text="${r.enabled} ? '켜짐' : '숨김'"></span></td>
+      <td><div class="row"><a class="btn sec sm" th:href="@{/admin/menu/{i}(i=${r.id})}">고치기</a>
+        <a class="btn sec sm" th:if="${r.parent_id == null}" th:href="@{/admin/menu/new(parent=${r.id})}">하위 추가</a>
+        <form th:action="@{/admin/menu/{i}/delete(i=${r.id})}" method="post"><button class="sec sm" type="submit" th:attr="aria-label=${r.title} + ' 지우기'">지우기</button></form></div></td>
+    </tr></tbody></table></div>
+  <p class="hint">화면에 권한이 필요한 주소는 메뉴에 보이게 해도 권한 없는 사용자는 열 수 없습니다. '보이는 대상'은 메뉴에 보일지만 정합니다.</p>
+</main></body></html>

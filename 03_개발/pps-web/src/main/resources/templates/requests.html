@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('변경 요청')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('requests')}"></aside>
+<main id="main">
+  <div class="row"><h1>변경 요청</h1><a class="btn" sec:authorize="hasAnyRole('MANAGER','ADMIN')" th:href="@{/requests/new}">새 변경 요청</a></div>
+  <div th:replace="~{layout :: flash}"></div>
+  <p class="note">업종의 등록·수정·삭제·복원·세분화, 제한·허용 관계 변경이 <strong>모두 한 건씩</strong> 여기에 남습니다(변경 내역). 업종 상세 화면에서 수정·삭제하거나 신규등록하면 바로 반영되고 상태가 APPLIED 로 기록됩니다. 법령 업무함에서 만든 요청서는 DRAFT 로 들어오며, 열어서 제출 → 승인하면 반영됩니다(같은 관리자가 처리할 수 있습니다).</p>
+  <form class="panel filters" method="get" th:action="@{/requests}">
+    <div><label for="s">상태</label><select id="s" name="status"><option value="">전체</option>
+      <option th:each="s : ${ {'DRAFT','SUBMITTED','NEEDS_FIX','APPROVED','SCHEDULED','APPLIED','REJECTED'} }" th:value="${s}" th:text="${s}" th:selected="${s == status}"></option></select></div>
+    <div><label for="t">유형</label><select id="t" name="type"><option value="">전체</option>
+      <option th:each="s : ${ {'NEW','MODIFY','DELETE','RESTORE','REL_ADD','REL_DEL'} }" th:value="${s}" th:text="${s}" th:selected="${s == type}"></option></select></div>
+    <div><label><input type="checkbox" name="mineOnly" value="true" th:checked="${mineOnly}"> 내 요청만</label></div>
+    <div><button type="submit">조회</button></div>
+  </form>
+  <div class="tw"><table><thead><tr><th>번호</th><th>유형</th><th>대상</th><th>상태</th><th>작성자</th><th>시행일</th><th>사유</th></tr></thead>
+    <tbody><tr th:each="r : ${rows}"><td><a th:href="@{/requests/{id}(id=${r.id})}" th:text="'CR-' + ${r.id}"></a></td><td th:text="${r.req_type}"></td>
+      <td><span th:text="${r.target_code4}"></span><span th:if="${r.target_code4_b != null}" th:text="' → ' + ${r.target_code4_b}"></span></td>
+      <td><span class="badge" th:classappend="'st-' + ${r.status}" th:text="${r.status}"></span></td><td th:text="${r.created_by}"></td><td th:text="${r.effective_date}"></td><td th:text="${r.reason}"></td></tr>
+      <tr th:if="${#lists.isEmpty(rows)}"><td colspan="7" class="mute">요청이 없습니다.</td></tr></tbody></table></div>
+</main></body></html>

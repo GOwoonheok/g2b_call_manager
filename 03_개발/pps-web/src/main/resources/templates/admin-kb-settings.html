@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: pagehead('자료 처리 설정')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('kbset')}"></aside>
+<main id="main">
+  <h1>자료 처리 설정</h1>
+  <p class="mute">지식관리에 올린 자료를 언제, 얼마나 빠르게 처리할지 정합니다. 낮에 처리하면 검색이 느려질 수 있어 기본은 밤 처리입니다.</p>
+  <div class="notice" th:unless="${configured}">기관특화 검색 서비스가 연결되지 않았습니다.</div>
+  <div th:replace="~{layout :: flash}"></div>
+  <th:block th:if="${r != null}" th:with="s=${r['settings']},st=${r['status']},fx=${r['fixed']}">
+    <form class="panel" method="post" th:action="@{/admin/kb/settings}">
+      <input type="hidden" name="version" th:value="${r['version']}">
+      <h2>밤 처리 시간</h2>
+      <div class="fgrid">
+        <div><label for="ws">시작</label><input id="ws" name="window_start" type="text" required pattern="([01][0-9]|2[0-3]):(00|30)" th:value="${s['window_start']}"><p class="hint">30분 단위 (예: 01:00)</p></div>
+        <div><label for="we">끝</label><input id="we" name="window_end" type="text" required pattern="([01][0-9]|2[0-3]):(00|30)" th:value="${s['window_end']}"><p class="hint">길이는 1~12시간</p></div>
+        <div><label for="nt">밤 처리 스레드</label><input id="nt" name="night_threads" type="number" min="1" required th:value="${s['night_threads']}"><p class="hint" th:text="'워커 CPU ' + ${fx['worker_cpus']} + '개 이하'"></p></div>
+        <div><label for="dt">낮 처리 스레드</label><input id="dt" name="day_threads" type="number" min="1" max="2" required th:value="${s['day_threads']}"><p class="hint">1~2 (검색 보호)</p></div>
+      </div>
+      <h2 class="mt">바로 처리</h2>
+      <p><label><input type="checkbox" name="now_enabled" th:checked="${s['now_enabled']}"> 낮에 작은 자료를 바로 처리할 수 있게 함</label></p>
+      <p><label><input type="checkbox" name="now_agency_admin" th:checked="${#lists.contains(s['now_roles'], 'agency_admin')}"> 자료 담당도 바로 처리 가능 (끄면 관리자만)</label></p>
+      <div class="fgrid">
+        <div><input type="hidden" name="now_max_file_mb" th:value="${s['now_max_file_mb']}"><label>바로 처리할 파일 크기</label><p><strong th:text="${s['now_max_file_mb']} + 'MB 이하'"></strong> · <a th:href="@{/kb/filesize}">파일 크기 설정에서 바꾸기</a></p></div>
+        <div><label for="mc">청크 수 상한</label><input id="mc" name="now_max_chunks" type="hidden" th:value="${s['now_max_chunks']}"><p><strong th:text="${s['now_max_chunks']} + '개 이하'"></strong> · <a th:href="@{/kb/filesize}">파일 크기 설정에서 바꾸기</a></p></div>
+        <div><label for="dl">하루 횟수 상한</label><input id="dl" name="now_daily_limit" type="number" min="1" max="200" required th:value="${s['now_daily_limit']}"></div>
+        <div><label for="lr">작업 로그 보관(일)</label><input id="lr" name="log_retention_days" type="number" min="30" max="365" required th:value="${s['log_retention_days']}"></div>
+      </div>
+      <h2 class="mt">상담사</h2>
+      <p><label><input type="checkbox" name="agent_download_enabled" th:checked="${s['agent_download_enabled']}"> 상담 화면에서 원본 내려받기 허용 (끄면 보기만)</label></p>
+      <div class="actions"><button type="submit">저장</button></div>
+      <p class="hint" th:text="'마지막 저장: ' + (${r['updated_by'] != null} ? ${r['updated_by']} : '없음') + ' · ' + ${#strings.substring(r['updated_at'],0,16)}"></p>
+    </form>
+    <div class="grid g2">
+      <section class="panel"><h2>지금 상태</h2><table><tbody>
+        <tr><th>처리 시간</th><td><span class="badge" th:classappend="${st['window_open']} ? 'st-ACTIVE' : 'st-SUBMITTED'" th:text="${st['window_open']} ? '열림' : '닫힘'"></span> <span class="hint" th:text="'다음 시작 ' + ${#strings.substring(st['next_start'],5,16)}"></span></td></tr>
+        <tr><th>예약 · 대기 · 실행</th><td th:text="${st['scheduled']} + ' · ' + ${st['queued']} + ' · ' + ${st['running']}"></td></tr>
+        <tr><th>오늘 바로 처리</th><td th:text="(${st['now_used_today'] != null} ? ${st['now_used_today']} : '-') + '회'"></td></tr>
+        <tr><th>변경 잠금</th><td th:text="${st['changes_paused']} ? '잠김' : '없음'"></td></tr></tbody></table></section>
+      <section class="panel"><h2>바꿀 수 없는 값</h2><table><tbody>
+        <tr><th>청크 크기</th><td th:text="'목표 ' + ${fx['chunk']['target']} + '자 · 최대 ' + ${fx['chunk']['max']} + '자 · 겹침 ' + ${fx['chunk']['overlap']} + '자'"></td></tr>
+        <tr><th>임베딩 모델</th><td th:text="${fx['embed_model']['name']} + ' (' + ${fx['embed_model']['dims']} + '차원)'"></td></tr>
+        <tr><th>벡터 DB</th><td th:text="'Qdrant ' + ${fx['qdrant']['version']} + ' · ' + ${fx['qdrant']['collection']}"></td></tr>
+        <tr><th>지난 원본 보관</th><td th:text="${fx['old_original_days']} + '일'"></td></tr></tbody></table></section>
+    </div>
+  </th:block>
+</main></body></html>

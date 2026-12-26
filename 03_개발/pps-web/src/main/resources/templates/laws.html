@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('법령조회')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('laws')}"></aside>
+<main id="main">
+  <div class="row"><h1>법령조회</h1><span class="badge" th:classappend="${ready} ? 'st-ACTIVE' : 'st-SUBMITTED'" th:text="${ready} ? '법제처 연결됨' : '법제처 인증값 없음'"></span></div>
+  <p class="mute">법제처 국가법령정보에서 현행 법령과 행정규칙(훈령·예규·고시)을 찾아 조문을 봅니다.</p>
+  <div th:replace="~{layout :: flash}"></div>
+  <div class="notice" th:unless="${ready}">법제처 인증값(OC)이 저장돼 있지 않아 이미 저장된 법령에서만 찾습니다. 관리자가 <em>관리자 &gt; 법제처 연계 설정</em>에서 입력해야 합니다.</div>
+  <form class="panel filters" method="get" th:action="@{/laws}" role="search">
+    <div><label for="t">찾을 대상</label><select id="t" name="target">
+      <option value="law" th:selected="${target == 'law'}">법령 (법률·시행령·시행규칙)</option>
+      <option value="admrul" th:selected="${target == 'admrul'}">행정규칙 (훈령·예규·고시)</option></select></div>
+    <div><label for="k">이름</label><input id="k" type="text" name="keyword" th:value="${keyword}" maxlength="100" required placeholder="예: 국가를 당사자로 하는 계약에 관한 법률"></div>
+    <div class="end"><button type="submit">찾기</button></div>
+  </form>
+
+  <th:block th:if="${res != null}">
+    <div class="sec-h"><h2>검색 결과</h2><small th:text="'총 ' + ${res['total']} + '건 · ' + (${res['source'] == 'law_api'} ? '법제처에서 가져옴' : (${res['source'] == 'relay'} ? '개발용 중계로 가져옴' : '저장된 법령'))"></small></div>
+    <div class="notice" th:if="${res['note'] != null}" th:text="${res['note']}"></div>
+    <p class="mute" th:if="${#lists.isEmpty(res['items']) and res['note'] == null}">결과가 없습니다. 이름의 일부만 넣어 다시 찾아 보세요.</p>
+
+    <div class="tw" th:if="${target == 'law' and !#lists.isEmpty(res['items'])}"><table data-nopage><caption class="skip">법령 검색 결과</caption>
+      <thead><tr><th>법령명</th><th class="c-st">구분</th><th>소관부처</th><th class="c-date">시행일</th><th class="c-date">공포일</th></tr></thead><tbody>
+      <tr th:each="i : ${res['items']}"><td><a th:href="@{/laws/{m}(m=${i['mst']})}" th:text="${i['law_name']}"></a><span class="sub" th:if="${i['amendment_type'] != null and !#strings.isEmpty(i['amendment_type'])}" th:text="${i['amendment_type']}"></span></td>
+        <td class="nw" th:text="${i['kind']}"></td><td th:text="${i['authority']}"></td><td class="nw" th:text="${i['effective_date']}"></td><td class="nw" th:text="${i['promulgation_date']}"></td></tr>
+    </tbody></table></div>
+
+    <div class="tw" th:if="${target == 'admrul' and !#lists.isEmpty(res['items'])}"><table data-nopage><caption class="skip">행정규칙 검색 결과</caption>
+      <thead><tr><th>행정규칙명</th><th class="c-st">종류</th><th>소관부처</th><th>발령번호</th><th class="c-date">시행일</th></tr></thead><tbody>
+      <tr th:each="i : ${res['items']}"><td><a th:href="@{/laws/rule/{m}(m=${i['id']})}" th:text="${i['name']}"></a></td>
+        <td class="nw" th:text="${i['kind']}"></td><td th:text="${i['authority']}"></td><td th:text="${i['issue_no']}"></td><td class="nw" th:text="${i['effective_date']}"></td></tr>
+    </tbody></table></div>
+
+    <nav class="pager" aria-label="쪽 이동" th:if="${pages > 1}">
+      <a th:if="${page > 1}" th:href="@{/laws(keyword=${keyword},target=${target},page=${page - 1})}">이전</a>
+      <span class="cur" th:text="${page} + ' / ' + ${pages}"></span>
+      <a th:if="${page < pages}" th:href="@{/laws(keyword=${keyword},target=${target},page=${page + 1})}">다음</a>
+    </nav>
+  </th:block>
+
+  <th:block th:if="${res == null}">
+    <div class="sec-h"><h2>최근에 본 법령</h2><small>이 시스템에 저장된 법령</small></div>
+    <p class="mute" th:if="${#lists.isEmpty(recent)}">아직 본 법령이 없습니다. 위에서 이름으로 찾아 보세요.</p>
+    <div class="tw" th:unless="${#lists.isEmpty(recent)}"><table><caption class="skip">최근에 본 법령</caption>
+      <thead><tr><th>법령명</th><th class="c-st">구분</th><th>소관부처</th><th class="c-date">시행일</th><th class="c-st">조문</th></tr></thead><tbody>
+      <tr th:each="i : ${recent}"><td><a th:href="@{/laws/{m}(m=${i['mst']})}" th:text="${i['law_name']}"></a></td>
+        <td class="nw" th:text="${i['kind']}"></td><td th:text="${i['authority']}"></td><td class="nw" th:text="${i['effective_date']}"></td>
+        <td><span class="badge" th:classappend="${i['units_loaded']} ? 'st-APPLIED' : 'st-SUBMITTED'" th:text="${i['units_loaded']} ? '저장됨' : '미저장'"></span></td></tr>
+    </tbody></table></div>
+  </th:block>
+
+  <details class="panel mt"><summary>연계 상태와 호출 기록</summary>
+    <table class="mt"><tbody>
+      <tr><th>조회</th><td th:text="${ready} ? '인증값이 저장돼 있어 조회할 수 있습니다.' : '인증값이 없습니다.'"></td></tr>
+      <tr><th>매일 자동 수집</th><td th:text="${st.enabled} ? '켜짐' : '꺼짐 (조회와는 별개입니다)'"></td></tr>
+      <tr><th>기준 주소</th><td th:text="${st.baseUrl}"></td></tr>
+      <tr><th>오늘 호출 / 상한</th><td th:text="${st.todayCalls} + ' / ' + ${st.dailyCap} + ' (남은 횟수 ' + ${remaining} + ')'"></td></tr>
+      <tr><th>저장된 법령 · 조문</th><td th:text="${st.versions} + ' · ' + ${st.units}"></td></tr>
+      <tr><th>파서 자체 시험</th><td th:text="${selftest}"></td></tr>
+    </tbody></table>
+    <p class="hint">검색어와 본문은 기록하지 않습니다. <a th:href="@{/admin/law}" sec:authorize="hasRole('ADMIN')">법제처 연계 설정</a></p>
+    <div class="tw"><table><caption class="skip">최근 호출 기록</caption><thead><tr><th class="c-date">시각</th><th>사용자</th><th>용도</th><th class="c-st">결과</th><th class="c-num right">ms</th><th class="c-num right">바이트</th><th>오류</th></tr></thead><tbody>
+      <tr th:each="c : ${calls}"><td class="nw" th:text="${#dates.format(c.ts, 'MM-dd HH:mm:ss')}"></td><td th:text="${c.actor}"></td><td th:text="${c.purpose}"></td><td th:text="${c.status}"></td><td class="right" th:text="${c.millis}"></td><td class="right" th:text="${c.resp_bytes}"></td><td th:text="${c.error}"></td></tr>
+      <tr th:if="${#lists.isEmpty(calls)}"><td colspan="7" class="mute">기록이 없습니다.</td></tr></tbody></table></div>
+  </details>
+</main></body></html>

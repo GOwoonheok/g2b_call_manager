@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('업종')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('industries')}"></aside>
+<main id="main">
+  <div class="row"><h1>업종 DB</h1>
+    <a class="btn sec" sec:authorize="hasAnyRole('MANAGER','ADMIN')" th:href="@{/industries/new}">신규등록</a>
+  </div>
+  <form class="panel filters" method="get" th:action="@{/industries}" role="search" aria-label="업종 검색">
+    <div><label for="k">업종코드·업종명</label><input id="k" type="text" name="keyword" th:value="${f.keyword}" maxlength="100"></div>
+    <div><label for="fr">최종변경일 시작</label><input id="fr" type="date" name="from" th:value="${f.from}"></div>
+    <div><label for="to">최종변경일 끝</label><input id="to" type="date" name="to" th:value="${f.to}"></div>
+    <div><label for="so">정렬</label>
+      <select id="so" name="sort"><option th:each="o : ${ {'no':'번호','code':'업종코드','name':'업종명','class':'분류','changed':'최종변경일'} }"
+        th:value="${o.key}" th:text="${o.value}" th:selected="${o.key == f.sort}"></option></select></div>
+    <div><label for="od">순서</label><select id="od" name="order"><option value="asc" th:selected="${f.order=='asc'}">오름차순</option><option value="desc" th:selected="${f.order=='desc'}">내림차순</option></select></div>
+    <div><label for="sz">쪽당</label><select id="sz" name="size"><option th:each="n : ${ {10,30,50,100} }" th:value="${n}" th:text="${n}" th:selected="${n == f.size}"></option></select></div>
+    <div class="span-all"><label>분류(복수 선택)</label>
+      <details th:open="${!#lists.isEmpty(sel)}"><summary>분류 선택 (<span th:text="${#lists.size(sel)}">0</span>/<span th:text="${#lists.size(classes)}">43</span>)</summary><div class="checks"><label th:each="c : ${classes}"><input type="checkbox" name="classificationCode" th:value="${c.code}" th:checked="${#lists.contains(sel, c.code)}"> <span th:text="${c.code + ' ' + c.name}"></span></label></div></details></div>
+    <div class="row span-all">
+      <label class="inline-label"><input type="checkbox" name="includeDeleted" value="true" th:checked="${f.includeDeleted}"> 삭제 업종 포함</label>
+      <button type="submit">조회</button><a class="btn sec" th:href="@{/industries}">초기화</a>
+      <a class="btn sec" th:href="@{${base.replace('/industries?','/industries.xlsx?')}}">엑셀(.xlsx)</a>
+      <a class="btn sec" th:href="@{${base.replace('/industries?','/industries.csv?')}}">CSV 내려받기</a>
+    </div>
+  </form>
+  <p class="mute">총 <strong th:text="${#numbers.formatInteger(pg.total,1,'COMMA')}">0</strong>건</p>
+  <div class="tw"><table>
+    <caption class="skip">업종 목록</caption>
+    <thead><tr><th class="c-code">코드</th><th>업종명</th><th>근거법령</th><th>관련규정</th><th>유효기간</th><th class="c-date">최종변경일</th><th class="c-st">상태</th><th class="c-act">바로가기</th></tr></thead>
+    <tbody>
+      <tr th:each="r : ${pg.rows}">
+        <td class="nw"><a th:href="@{/industries/{c}(c=${r.code4})}" th:text="${r.code4}"></a></td>
+        <td><a th:href="@{/industries/{c}(c=${r.code4})}" th:text="${r.name}"></a><span class="sub" th:text="${r.classification_code + ' ' + r.class_name}"></span></td>
+        <td th:text="${r.basis_law}"></td><td th:text="${r.related_rule}"></td><td th:text="${r.validity}"></td>
+        <td class="nw" th:text="${r.last_changed}"></td>
+        <td><span class="badge" th:classappend="'st-' + ${r.status}" th:text="${r.status == 'ACTIVE'} ? '활성' : '삭제'"></span></td>
+        <td class="nw"><a th:if="${r.has_rel}" th:href="@{/graph(view='industry',q=${r.code4})}">관계</a><span th:unless="${r.has_rel}" class="mute">관계</span> · <a th:href="@{/history(keyword=${r.code4})}">이력</a></td>
+      </tr>
+      <tr th:if="${#lists.isEmpty(pg.rows)}"><td colspan="8" class="mute">조건에 맞는 업종이 없습니다.</td></tr>
+    </tbody></table></div>
+
+  <nav th:replace="~{layout :: pager(${pg}, ${base})}"></nav>
+</main>
+</body></html>

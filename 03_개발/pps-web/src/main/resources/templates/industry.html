@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead(${mode == 'regist'} ? '신규 업종 DB 등록' : '업종 DB 조회 상세')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('industries')}"></aside>
+<main id="main" th:with="reg=${mode == 'regist'}, live=${ind.status != 'DELETED'}, can=${#authorization.expression('hasAnyRole(''MANAGER'',''ADMIN'')')}">
+  <p><a th:href="@{/industries}">← 업종 목록</a></p>
+  <h1 th:text="${reg} ? '신규 업종 DB 등록' : '업종 DB 조회 상세'"></h1>
+  <div th:replace="~{layout :: flash}"></div>
+
+  <div class="detail-top" th:unless="${reg}">
+    <div class="row"><p class="detail-title" th:text="${ind.name}"></p>
+      <span class="badge" th:classappend="'st-' + ${ind.status}" th:text="${live} ? '활성' : '삭제'"></span>
+      <a class="btn sec sm" th:href="@{/graph(q=${ind.code4})}">지식그래프로 보기</a>
+      <a class="btn sec sm" th:href="@{/history(keyword=${ind.code4})}">히스토리</a>
+      <a class="btn sec sm" th:href="@{/qna(industry=${ind.code4})}">관련 민원 Q&amp;A</a></div>
+    <div class="detail-nav">
+      <a class="navcard" th:if="${prev != null}" th:href="@{/industries/{c}(c=${prev.code4})}"><span class="lbl">&lt; 이전</span><span th:text="${prev.name}"></span></a>
+      <span class="navcard none" th:if="${prev == null}"><span class="lbl">&lt; 이전</span><span>이전 데이터가 없습니다</span></span>
+      <a class="navcard" th:if="${next != null}" th:href="@{/industries/{c}(c=${next.code4})}"><span class="lbl">다음 &gt;</span><span th:text="${next.name}"></span></a>
+      <span class="navcard none" th:if="${next == null}"><span class="lbl">다음 &gt;</span><span>다음 데이터가 없습니다</span></span>
+    </div>
+  </div>
+
+  <p class="note" th:unless="${can}">지금은 <strong>조회만</strong> 할 수 있습니다. 수정·삭제·신규등록은 <a th:href="@{/login}">로그인</a>한 업종DB 관리자만 할 수 있습니다.</p>
+  <p class="note" th:if="${can and live and !direct}">
+    <span th:text="${reg} ? '업종 등록' : '수정·삭제'"></span> 단추를 누르면 곧바로 바뀌지 않고 <strong>변경 요청서</strong>가 제출됩니다. 다른 담당자가 승인하면 업종 DB 에 반영됩니다.</p>
+  <p class="note" th:if="${can and live and direct}">
+    <span th:text="${reg} ? '업종 등록' : '수정·삭제'"></span> 단추를 누르면 업종 DB 에 <strong>바로 반영</strong>되고, 누가 언제 무엇을 바꿨는지는 <a th:href="@{/requests}">변경 내역</a>과 아래 변경 이력에 남습니다.</p>
+  <section class="panel" th:unless="${reg or #lists.isEmpty(pending)}" aria-labelledby="hp"><h2 id="hp">진행 중인 요청</h2>
+    <ul><li th:each="p : ${pending}"><a th:href="@{/requests/{id}(id=${p.id})}" th:text="'CR-' + ${p.id}"></a> · <span th:text="${p.req_type + ' / ' + p.status + ' / ' + p.created_by}"></span></li></ul></section>
+
+  <form id="indf" class="panel" method="post" th:action="${reg} ? @{/industries/new} : @{/industries/{c}/modify(c=${ind.code4})}" aria-label="업종 정보">
+    <input type="hidden" name="cand" th:if="${cand != null}" th:value="${cand}">
+    <p class="note" th:if="${cand != null}">법령에서 찾은 신규 후보(<span th:text="${candFrom}"></span>)에서 넘어왔습니다. AI 가 뽑은 값이 채워져 있으니 확인하고 고친 뒤 등록하세요. 등록하면 후보는 처리 완료가 됩니다.</p>
+    <fieldset class="plainfs" th:disabled="${!can or !live}">
+    <table class="formtable"><thead><tr><th scope="col"><span class="sr">항목</span></th><th scope="col">데이터 입력</th></tr></thead><tbody>
+      <tr><th scope="row"><label for="f1">업종명</label></th><td><input id="f1" type="text" name="f_name" maxlength="300" th:value="${ind.name}" placeholder="업종명을 입력해주세요." required></td></tr>
+      <tr><th scope="row"><label for="f2">과거업종명</label></th><td><input id="f2" type="text" name="f_previous_names" maxlength="2000" th:value="${ind.previous_names}" placeholder="여러 개면 쉼표로 구분"></td></tr>
+      <tr><th scope="row"><label for="f3">분류명</label></th><td><select id="f3" name="f_classification_code">
+        <option value="" th:if="${reg}">분류명 선택</option>
+        <option th:each="c : ${classes}" th:value="${c.code}" th:text="${c.name + ' (' + c.code + ')'}" th:selected="${c.code == ind.classification_code}"></option></select></td></tr>
+      <tr><th scope="row">분류코드</th><td class="ro" th:text="${ind.classification_code}"></td></tr>
+      <tr><th scope="row"><label for="f4">4자리 코드</label></th><td>
+        <input id="f4" type="text" name="f_code4" maxlength="4" inputmode="numeric" pattern="\d{4}" th:value="${ind.code4}" th:readonly="${!reg}" placeholder="코드 입력" required>
+        <span class="sub" th:unless="${reg}">4자리 코드는 바꿀 수 없습니다(새 코드가 필요하면 세분화 요청).</span></td></tr>
+      <tr><th scope="row"><label for="f5">11자리 코드</label></th><td><input id="f5" type="text" name="f_code11" maxlength="11" inputmode="numeric" pattern="\d{11}" th:value="${ind.code11}" placeholder="코드 입력"></td></tr>
+      <tr><th scope="row"><label for="f6">근거법령</label></th><td><input id="f6" type="text" name="f_basis_law" th:value="${ind.basis_law}" placeholder="예: 건설산업기본법 제9조 (1개)">
+        <a class="sub" th:href="@{/laws}" target="_blank" rel="noopener">법령조회에서 찾기</a></td></tr>
+      <tr><th scope="row">법령ID</th><td class="ro" th:text="${follow.law_id}"></td></tr>
+      <tr><th scope="row">조문번호</th><td class="ro" th:text="${follow.jo}"></td></tr>
+      <tr><th scope="row"><label for="f7">구분</label></th><td><input id="f7" type="text" name="f_category_types" maxlength="200" list="catlist" th:value="${ind.category_types}" placeholder="구분을 선택해주세요. 여러 개면 쉼표로 구분">
+        <datalist id="catlist"><option th:each="c : ${cats}" th:value="${c}"></option></datalist>
+        <span class="sub" th:text="'쓸 수 있는 값: ' + ${#strings.listJoin(cats, ' · ')}"></span></td></tr>
+      <tr><th scope="row"><label for="f8">관련규정</label></th><td><textarea id="f8" name="f_related_rule" rows="3" th:text="${ind.related_rule}" placeholder="여러 개면 세미콜론(;)으로 구분, 최대 30개"></textarea></td></tr>
+      <tr><th scope="row"><label for="f9">인허가서류</label></th><td><textarea id="f9" name="f_permit_documents" rows="3" th:text="${ind.permit_documents}" placeholder="한 줄에 한 건. 예: 건설산업기본법 시행규칙 [별지 제1호서식] 건설업 등록신청서"></textarea></td></tr>
+      <tr><th scope="row"><label for="f10">소관부처</label></th><td><input id="f10" type="text" name="f_authority" maxlength="200" th:value="${ind.authority}" placeholder="소관부처를 입력해주세요."></td></tr>
+      <tr><th scope="row">포함관계</th><td class="ro">
+        <span class="mute" th:if="${#lists.isEmpty(restricts)}">없음</span>
+        <span th:each="r, st : ${restricts}"><a th:href="@{/industries/{c}(c=${r.allow_code})}" th:text="${r.allow_code + ' ' + r.allow_name}"></a><span th:unless="${st.last}">, </span></span>
+        <span class="sub" th:unless="${reg}">이 업종으로 제한한 공고에 함께 참가할 수 있는 업종입니다. 바꾸려면 아래 "제한·허용 관계" 에서 요청합니다(변경사유 필수).</span>
+        <span class="sub" th:if="${reg}">등록이 승인된 뒤 상세 화면에서 관계 추가를 요청합니다.</span></td></tr>
+      <tr><th scope="row"><label for="f11">연관업종</label></th><td><input id="f11" type="text" name="f_related_industries" maxlength="500" th:value="${ind.related_industries}" placeholder="4자리 코드를 쉼표로 구분. 예: 0002, 0003">
+        <span class="sub" th:unless="${#lists.isEmpty(related)}"><span th:each="r, st : ${related}"><a th:href="@{/industries/{c}(c=${r.code4})}" th:text="${r.code4 + ' ' + r.name}"></a><span th:unless="${st.last}">, </span></span></span></td></tr>
+      <tr><th scope="row"><label for="f12">유효기간</label></th><td><input id="f12" type="text" name="f_validity" maxlength="200" th:value="${ind.validity}"></td></tr>
+      <tr><th scope="row">URL</th><td class="ro"><a th:if="${follow.url != ''}" th:href="${follow.url}" th:text="${follow.url}" target="_blank" rel="noopener"></a></td></tr>
+      <tr><th scope="row"><label for="f13">변경발생일</label></th><td><input id="f13" type="date" name="change_date" th:value="${today}">
+        <span class="sub">내일 이후 날짜를 넣으면 승인되더라도 그날 반영됩니다.</span></td></tr>
+      <tr><th scope="row"><label for="f14">변경사유</label></th><td><select id="f14" name="change_reason" required>
+        <option value="">변경사유를 선택해주세요.</option>
+        <option th:each="r : ${reasons}" th:unless="${r == '업종삭제'}" th:value="${r}" th:text="${r}" th:selected="${reg and r == '신규등록'}"></option></select></td></tr>
+      <tr><th scope="row"><label for="f15">변경사유 상세</label></th><td><textarea id="f15" name="change_reason_detail" rows="2" placeholder="상세 사유를 입력해주세요."></textarea></td></tr>
+      <tr><th scope="row"><label for="f16">비고 기타메모</label></th><td><textarea id="f16" name="f_notes" rows="3" th:text="${ind.notes}"></textarea></td></tr>
+      <tr th:unless="${reg}"><th scope="row">최종변경일 · 버전</th><td class="ro" th:text="${(ind.last_changed == null ? '-' : ind.last_changed) + ' · v' + ind.version}"></td></tr>
+    </tbody></table>
+    </fieldset>
+  </form>
+  <div class="formactions">
+    <div class="center">
+      <a class="btn sec" th:href="@{/industries}">취소</a>
+      <button type="submit" form="indf" th:if="${can and live}" th:text="${reg} ? '업종 등록' : '수정'"></button>
+      <a class="btn" th:if="${can and !live}" th:href="@{/requests/new(type='RESTORE',code=${ind.code4})}">복원 요청</a>
+    </div>
+    <form th:if="${can and live and !reg}" method="post" th:action="@{/industries/{c}/delete(c=${ind.code4})}" class="delform"
+          th:attr="data-confirm=${direct} ? '이 업종을 삭제할까요? 삭제한 업종은 복원 요청으로 되살릴 수 있습니다.' : '이 업종의 삭제 요청서를 제출할까요? 다른 담당자가 승인하면 삭제됩니다.'">
+      <label class="sr" for="dd">삭제 사유</label><input id="dd" type="text" name="detail" maxlength="300" placeholder="삭제 사유(선택)">
+      <button type="submit" class="danger">삭제</button></form>
+  </div>
+
+  <th:block th:unless="${reg}">
+  <div class="row mt" th:if="${can and live}">
+    <a class="btn sec sm" th:href="@{/requests/new(type='SUBDIVIDE',code=${ind.code4})}">세분화 요청</a>
+    <a class="btn sec sm" th:href="@{/requests/new(type='REL_ADD',code=${ind.code4})}">제한·허용 관계 추가 요청</a>
+  </div>
+  <div class="grid g2">
+    <section class="panel" aria-labelledby="h2a"><h2 id="h2a">제한·허용 관계: 이 업종이 제한업종 → 허용업종</h2>
+      <p class="mute" th:if="${#lists.isEmpty(restricts)}">없음</p>
+      <table th:unless="${#lists.isEmpty(restricts)}"><tbody><tr th:each="r : ${restricts}">
+        <td><a th:href="@{/industries/{c}(c=${r.allow_code})}" th:text="${r.allow_code}"></a> <span th:text="${r.allow_name}"></span></td>
+        <td class="right" th:if="${can}"><a th:href="@{/requests/new(type='REL_DEL',code=${ind.code4},codeB=${r.allow_code})}">삭제 요청</a></td></tr></tbody></table></section>
+    <section class="panel" aria-labelledby="h2b"><h2 id="h2b">이 업종이 허용업종 ← 제한업종</h2>
+      <p class="mute" th:if="${#lists.isEmpty(allowedFor)}">없음</p>
+      <table th:unless="${#lists.isEmpty(allowedFor)}"><tbody><tr th:each="r : ${allowedFor}">
+        <td><a th:href="@{/industries/{c}(c=${r.restrict_code})}" th:text="${r.restrict_code}"></a> <span th:text="${r.restrict_name}"></span></td></tr></tbody></table></section>
+  </div>
+  <section class="panel" aria-labelledby="h3"><h2 id="h3">변경 이력</h2>
+    <p class="mute" th:if="${#lists.isEmpty(history)}">이력이 없습니다.</p>
+    <div class="tw" th:unless="${#lists.isEmpty(history)}"><table><thead><tr><th>변경일</th><th>유형</th><th>업종명</th><th>상세</th></tr></thead>
+      <tbody><tr th:each="h : ${history}"><td th:text="${h.change_date}"></td><td th:text="${h.change_type}"></td><td th:text="${h.industry_name}"></td>
+        <td><span th:text="${h.change_detail}"></span> <a th:if="${h.change_request_id != null}" th:href="@{/requests/{id}(id=${h.change_request_id})}" th:text="'CR-' + ${h.change_request_id}"></a></td></tr></tbody></table></div></section>
+  </th:block>
+  <script th:src="@{/js/confirm.js}" defer></script>
+</main>
+</body></html>

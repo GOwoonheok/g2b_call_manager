@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('Q&A 등록')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('qna')}"></aside>
+<main id="main">
+  <div class="row"><h1 th:text="${editing} ? 'Q&A 수정' : '신규 Q&A 등록'"></h1><a class="btn sec" th:href="@{/qna}">← 목록</a></div>
+  <div th:replace="~{layout :: flash}"></div>
+  <form class="panel" th:action="@{/qna}" method="post">
+    <input type="hidden" name="id" th:value="${f['id']}"><input type="hidden" name="version" th:value="${f['version']}">
+    <input type="hidden" name="aiUsed" th:value="${draft != null}">
+    <input type="hidden" name="aiDraft" th:value="${draft != null} ? ${draft.answer} : ''"><input type="hidden" name="aiModel" th:value="${draft != null} ? ${draft.model} : ''"><input type="hidden" name="aiConf" th:value="${draft != null} ? ${draft.confidence} : ''">
+    <div class="grid g2">
+      <p><label for="org">문의처 (필수)</label><input id="org" name="org" th:value="${f['org']}" maxlength="100" placeholder="예: 서울청, 인천청, 업체" required></p>
+      <p><label for="code4">업종코드 (선택, 4자리)</label><input id="code4" name="code4" th:value="${f['industry_code4']}" maxlength="4" pattern="[0-9]{4}" placeholder="예: 0001"><span class="hint">업종을 연결하면 AI 가 그 업종의 근거 법령·관련 규정을 참고합니다.</span></p></div>
+    <p><label for="qs">문의 사항 (필수)</label><textarea id="qs" name="question" rows="6" maxlength="4000" required th:text="${f['question']}"></textarea></p>
+    <div class="panel attn" th:if="${draft != null}">
+      <h2>AI 답변 초안 <span class="badge st-INFO" th:text="'확신도 ' + ${draft.confidence}"></span> <span class="mute" th:text="${draft.model}"></span></h2>
+      <p class="hint">아래 '응답 내용'에 채웠습니다. 사실과 법령 인용을 확인하고 고쳐서 등록하세요.</p>
+      <p th:if="${!#strings.isEmpty(draft.needsCheck)}"><strong>확인할 사항</strong> <span th:text="${draft.needsCheck}"></span></p>
+      <div th:if="${!#lists.isEmpty(draft.similar)}"><strong>참고한 비슷한 과거 문의</strong><ul><li th:each="s : ${draft.similar}"><a th:href="@{/qna/{i}(i=${s.id})}" th:text="'#' + ${s.id} + ' ' + ${#strings.abbreviate(s.question, 60)} + ' (' + ${s.score} + '%)'"></a></li></ul></div></div>
+    <p><label for="an">응답 내용</label><textarea id="an" name="answer" rows="8" maxlength="4000" th:text="${f['answer']}"></textarea></p>
+    <p><label for="lr">참고 법령</label><input id="lr" name="lawRefs" th:value="${f['law_refs']}" maxlength="1000" placeholder="예: 건설산업기본법 제9조"></p>
+    <div class="actions">
+      <button type="submit" th:text="${editing} ? '저장' : '등록'"></button>
+      <button type="submit" class="sec" th:formaction="@{/qna/draft}" th:disabled="${!aiOn}" th:title="${aiOn} ? '문의 내용으로 응답 초안을 만듭니다' : 'AI 엔진이 꺼져 있습니다'">AI 답변 초안 만들기</button>
+      <span class="hint" th:unless="${aiOn}">AI 엔진이 꺼져 있어 직접 입력합니다.</span></div>
+  </form>
+</main></body></html>

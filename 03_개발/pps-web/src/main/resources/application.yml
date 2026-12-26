@@ -1,0 +1,55 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /pps-industry
+  forward-headers-strategy: framework
+  tomcat:
+    remoteip:
+      remote-ip-header: X-Forwarded-For
+      protocol-header: X-Forwarded-Proto
+  servlet.session.cookie:
+    secure: true
+    http-only: true
+    same-site: lax
+spring:
+  application.name: pps-web
+  servlet.multipart:
+    max-file-size: 100MB
+    max-request-size: 105MB
+  datasource:
+    url: ${PPS_DB_URL:jdbc:postgresql://pps-db:5432/pps}
+    username: ${PPS_DB_USER:pps_app}
+    password: ${PPS_DB_PASSWORD:}
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  thymeleaf:
+    cache: true
+  mvc:
+    hiddenmethod.filter.enabled: false
+management:
+  endpoints.web.exposure.include: health
+  endpoint.health.probes.enabled: true
+pps:
+  import-dir: ${PPS_IMPORT_DIR:/srv/pps/import}
+  bootstrap-password: ${PPS_BOOTSTRAP_PASSWORD:}
+  four-eyes-required: ${PPS_FOUR_EYES:false}   # false = 업종 DB 관리자 1명이 직접 반영, true = 작성자와 승인자를 나눔
+  llm:
+    # OpenAI 호환(/v1) 기준 주소. 지금은 개발 PC 의 로컬 GPU(Ollama), 운영에서는 내부 vLLM 주소로 바꾼다.
+    enabled: ${PPS_LLM_ENABLED:true}
+    base-url: ${PPS_LLM_BASE_URL:http://host.containers.internal:11434/v1}
+    model: ${PPS_LLM_MODEL:qwen3:8b}
+    api-key: ${PPS_LLM_API_KEY:}
+    timeout-seconds: ${PPS_LLM_TIMEOUT:120}
+    max-tokens: 700
+  detect:
+    min-score: ${PPS_DETECT_MIN_SCORE:3}
+  secret-key: ${PPS_SECRET_KEY:}
+  law:
+    # 법제처 국가법령정보 공동활용 Open API(DRF) 기준 주소. 폐쇄망에서는 프록시·게이트웨이 주소로 바꾼다(Q-26).
+    enabled: ${PPS_LAW_ENABLED:false}
+    base-url: ${PPS_LAW_BASE_URL:https://www.law.go.kr/DRF}
+    oc: ${PPS_LAW_OC:}
+    timeout-seconds: ${PPS_LAW_TIMEOUT:20}
+    daily-cap: ${PPS_LAW_DAILY_CAP:300}
+    max-bytes: ${PPS_LAW_MAX_BYTES:5000000}

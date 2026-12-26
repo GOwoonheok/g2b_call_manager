@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: pagehead('공용 연계 설정')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('conn')}"></aside>
+<main id="main">
+  <h1>공용 연계 설정</h1>
+  <p class="mute">플랫폼의 모든 서비스(업종 DB, 민원·상담, 지식 자료)가 함께 쓰는 외부 연결입니다. 한 번 설정하면 모든 메뉴에 적용됩니다.</p>
+  <div th:replace="~{layout :: flash}"></div>
+  <div class="mods">
+    <section class="mod" aria-labelledby="c1">
+      <div class="mod-top"><span class="mod-mark" aria-hidden="true">법령</span><h3 id="c1">법제처 Open API</h3></div>
+      <p>법령 수집, 조문 비교, 법령 포함구조에 씁니다. 인증값(OC)과 등록된 서버 IP가 필요합니다.</p>
+      <table><tbody>
+        <tr><th>상태</th><td><span class="badge" th:classappend="${law.live} ? 'st-ACTIVE' : 'st-SUBMITTED'" th:text="${law.live} ? '사용 중' : (${law.enabled} ? '인증값 없음' : '꺼짐')"></span></td></tr>
+        <tr><th>오늘 호출</th><td th:text="${law.todayCalls} + ' / ' + ${law.dailyCap}"></td></tr>
+        <tr><th>개발용 중계</th><td th:text="${relayOn} ? '켜짐 (개발 PC 전용)' : '꺼짐'"></td></tr>
+      </tbody></table>
+      <div class="mod-foot"><span>쓰는 곳: 법령 업무함 · AI 리포트 · 법령</span><a class="go" th:href="@{/admin/law}">설정 →</a></div>
+    </section>
+    <section class="mod" aria-labelledby="c2">
+      <div class="mod-top"><span class="mod-mark" aria-hidden="true">LLM</span><h3 id="c2">생성형 AI (LLM)</h3></div>
+      <p>영향 분석, 신규 업종 추천, 민원 답변 초안에 씁니다. 내부 GPU 모델이나 범정부 LLM 프로필을 골라 씁니다.</p>
+      <table><tbody>
+        <tr><th>상태</th><td><span class="badge" th:classappend="${aiOn} ? 'st-ACTIVE' : 'st-SUBMITTED'" th:text="${aiOn} ? '사용 중' : '꺼짐'"></span></td></tr>
+        <tr><th>사용 프로필</th><td th:text="${profile}"></td></tr>
+      </tbody></table>
+      <div class="mod-foot"><span>쓰는 곳: 법령 업무함 · 민원 Q&amp;A</span><a class="go" th:href="@{/admin/llm}">설정 →</a></div>
+    </section>
+    <section class="mod" aria-labelledby="c3" th:classappend="${agencySet} ? '' : 'is-soon'">
+      <div class="mod-top"><span class="mod-mark" aria-hidden="true">검색</span><h3 id="c3">기관특화 검색 서비스</h3></div>
+      <p>기관 상담 질문, 매뉴얼 찾기, 지식 자료 관리가 부르는 검색·자료 관리 서비스입니다. 주소는 서버 환경 설정 <code>PPS_AGENCY_BASE</code> 로 정합니다.</p>
+      <table><tbody>
+        <tr><th>상태</th><td><span class="badge" th:classappend="${agencySet} ? 'st-ACTIVE' : 'st-SUBMITTED'" th:text="${agencySet} ? '주소 설정됨' : '미설정 (준비 중)'"></span></td></tr>
+        <tr th:if="${agencySet}"><th>주소</th><td th:text="${agencyBase}"></td></tr>
+        <tr th:if="${agencySet}"><th>토큰 키</th><td th:text="${agencyToken} ? '설정됨' : '없음 (PPS_AGENCY_JWT_SECRET)'"></td></tr>
+        <tr th:if="${agencyHealth != null}"><th>서비스 상태</th><td th:text="${agencyHealth['status']} + ' · 벡터 DB ' + ${agencyHealth['qdrant']}"></td></tr>
+        <tr th:if="${agencyError != null}"><th>서비스 상태</th><td th:text="${agencyError}"></td></tr>
+      </tbody></table>
+      <div class="mod-foot"><span>쓰는 곳: 민원 · 상담, 지식 자료 관리</span>
+        <form class="go" th:if="${agencySet}" th:action="@{/admin/connections/agency-test}" method="post"><button class="sec sm" type="submit">연결 시험</button></form></div>
+    </section>
+  </div>
+</main></body></html>

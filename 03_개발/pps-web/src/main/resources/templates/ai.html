@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('AI 엔진')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('ai')}"></aside>
+<main id="main"><h1>AI 엔진 상태</h1>
+  <section class="panel" aria-labelledby="h1"><h2 id="h1">연결</h2>
+    <table><tbody>
+      <tr><th>활성 프로필</th><td><strong th:text="${profileName}"></strong> <span class="badge st-INFO" th:text="${profileKind}"></span> <a th:href="@{/admin/llm}" sec:authorize="hasRole('ADMIN')">설정 변경</a></td></tr>
+      <tr><th>사용 설정</th><td th:text="${enabled} ? '켜짐' : '꺼짐'"></td></tr>
+      <tr><th>기준 주소(OpenAI 호환)</th><td th:text="${baseUrl}"></td></tr>
+      <tr><th>모델</th><td th:text="${model}"></td></tr>
+      <tr><th>상태</th><td><span class="badge" th:classappend="${health.ok} ? 'st-ACTIVE' : 'st-DELETED'" th:text="${health.ok} ? '정상' : '문제'"></span> <span th:text="${health.message}"></span> <span class="mute" th:text="${health.ms} + 'ms'"></span></td></tr>
+      <tr th:if="${health.models != null}"><th>서버의 모델 목록</th><td th:text="${health.models}"></td></tr>
+    </tbody></table>
+    <p class="mute">연결 정보는 관리자 화면(LLM 연결 설정)의 프로필로 바꿉니다. 로컬 GPU, 내부 vLLM, 범정부 LLM 을 프로필로 두고 하나만 활성합니다.</p>
+  </section>
+  <section class="panel" aria-labelledby="h2"><h2 id="h2">최근 호출 기록 <span class="mute">(본문은 저장하지 않음)</span></h2>
+    <div class="tw"><table><thead><tr><th>시각</th><th>사용자</th><th>용도</th><th>결과</th><th>시간(ms)</th><th>입력/출력 글자</th><th>오류</th></tr></thead><tbody>
+      <tr th:each="c : ${calls}"><td th:text="${#dates.format(c.ts, 'yyyy-MM-dd HH:mm:ss')}"></td><td th:text="${c.actor}"></td><td th:text="${c.purpose}"></td><td th:text="${c.status}"></td><td th:text="${c.millis}"></td><td th:text="${c.prompt_chars + ' / ' + c.resp_chars}"></td><td th:text="${c.error}"></td></tr>
+      <tr th:if="${#lists.isEmpty(calls)}"><td colspan="7" class="mute">기록이 없습니다.</td></tr></tbody></table></div></section>
+</main></body></html>

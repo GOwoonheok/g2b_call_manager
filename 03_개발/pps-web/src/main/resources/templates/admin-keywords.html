@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('탐지 키워드')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('keywords')}"></aside>
+<main id="main">
+  <div class="row"><h1>탐지 키워드</h1><a class="btn sec" th:href="@{/admin/prompts}">AI 지침(프롬프트) 관리</a></div>
+  <p class="mute">조문에 이 단어가 있으면 가중치만큼 점수가 쌓이고, 합이 <strong th:text="${minScore}"></strong> 이상이면 후보가 됩니다. 센터·전담기관처럼 업종으로 추가해야 하는 유형의 단어를 등록하세요. 바꾸면 이후 탐지부터 적용됩니다.</p>
+  <div th:replace="~{layout :: flash}"></div>
+  <form class="panel filters" sec:authorize="hasRole('ADMIN')" th:action="@{/admin/keywords}" method="post">
+    <div><label for="t">키워드</label><input id="t" name="term" type="text" maxlength="60" required></div>
+    <div><label for="c">분류</label><select id="c" name="category"><option>기관유형</option><option>사업유형</option><option>행위</option><option>기타</option></select></div>
+    <div><label for="w">가중치(1~5)</label><input id="w" name="weight" type="number" min="1" max="5" value="2"></div>
+    <div><label for="o">메모</label><input id="o" name="note" type="text" maxlength="200"></div>
+    <div><button type="submit">추가</button></div>
+  </form>
+  <div class="tw"><table><thead><tr><th>키워드</th><th>분류</th><th>가중치</th><th>상태</th><th>수정자</th><th class="right">작업</th></tr></thead><tbody>
+    <tr th:each="k : ${rows}"><td><strong th:text="${k.term}"></strong><div class="hint" th:text="${k.note}"></div></td><td th:text="${k.category}"></td>
+      <td><form sec:authorize="hasRole('ADMIN')" th:action="@{/admin/keywords/{id}/weight(id=${k.id})}" method="post" class="row"><input type="number" name="weight" min="1" max="5" th:value="${k.weight}" class="narrow"><button class="sec sm" type="submit">저장</button></form>
+          <span sec:authorize="!hasRole('ADMIN')" th:text="${k.weight}"></span></td>
+      <td><span class="badge" th:classappend="${k.active} ? 'st-ACTIVE' : 'st-DELETED'" th:text="${k.active} ? '사용' : '중지'"></span></td>
+      <td th:text="${k.updated_by}"></td>
+      <td class="right" sec:authorize="hasRole('ADMIN')"><div class="row"><form th:action="@{/admin/keywords/{id}/toggle(id=${k.id})}" method="post"><button class="sec sm" type="submit" th:text="${k.active} ? '중지' : '사용'"></button></form>
+          <form th:action="@{/admin/keywords/{id}/delete(id=${k.id})}" method="post"><button class="sec sm" type="submit">삭제</button></form></div></td></tr>
+  </tbody></table></div>
+</main></body></html>

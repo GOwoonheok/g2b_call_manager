@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead(${d['title']})}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('kb')}"></aside>
+<main id="main">
+  <p><a th:href="@{/kb/docs}">← 문서 관리</a></p>
+  <div class="row"><h1 th:text="${d['title']}"></h1>
+    <span class="badge" th:classappend="${d['visibility']=='public'} ? 'st-APPLIED' : 'st-REJECTED'" th:text="${d['visibility']=='public'} ? '공개' : '내부 전용'"></span>
+    <span class="badge" th:classappend="${d['status']=='indexed'} ? 'st-APPLIED' : (${d['status']=='failed'} ? 'st-REJECTED' : 'st-SUBMITTED')" th:text="${d['status']}"></span></div>
+  <div th:replace="~{layout :: flash}"></div>
+  <div class="msg err" th:if="${d['status_message'] != null}" th:text="${d['status_message']}"></div>
+  <div class="msg err" th:if="${quality != null}">
+    <strong>이 자료는 글자가 깨져 저장됐습니다.</strong>
+    <span th:text="'살펴본 청크 ' + ${quality['sample']} + '개 가운데 ' + ${quality['some']} + '%에 깨진 글자가 있고, ' + ${quality['heavy']} + '%는 대부분이 깨져 AI 답변에 쓰지 않습니다.'"></span>
+    원본 PDF 의 글꼴에 문자 정보가 없어서(인쇄용으로 만든 PDF) 글 대신 글자 코드(/g123)가 뽑힌 것입니다. 아래 <em>파일 교체</em>에서 같은 PDF 를 "깨지는 쪽 글자 인식"을 체크해 다시 올리거나, 원본 파일(hwp·hwpx·docx)로 교체하세요.
+  </div>
+  <section class="panel" id="job-progress" th:if="${d['latest_job_id'] != null and d['status'] != 'indexed' and d['status'] != 'disabled'}" th:attr="data-url=@{/kb/docs/{i}/progress(i=${d['doc_id']})}">
+    <div class="row"><h2>처리 진행</h2><a th:href="@{/kb/jobs/{j}(j=${d['latest_job_id']})}">작업 상세</a></div>
+    <div class="upbox"><progress max="100" value="0"></progress><span class="uppct">0%</span><span class="jobtxt hint">확인하는 중…</span></div>
+    <div class="jobsteps row"></div>
+  </section>
+  <script th:src="@{/js/kb-upload.js}" defer></script>
+  <div class="grid g2">
+    <section class="panel"><h2>정보</h2>
+      <table><tbody>
+        <tr><th>종류</th><td th:text="${d['kind']=='a'} ? '조달 업무 자료' : '나라장터 이용 자료'"></td></tr>
+        <tr><th>분류</th><td th:text="${d['category'] != null} ? ${d['category']} : '-'"></td></tr>
+        <tr><th>파일</th><td th:text="${d['file_name']} + ' (' + ${d['file_size']} + 'B)'"></td></tr>
+        <tr><th>쪽 · 청크</th><td th:text="(${d['pages'] != null} ? ${d['pages']} : '-') + ' · ' + ${d['chunk_count']}"></td></tr>
+        <tr><th>가린 개인정보</th><td th:text="${d['masked_count']} + '곳'"></td></tr>
+        <tr><th>등록</th><td th:text="${d['created_by']} + ' · ' + ${#strings.substring(d['created_at'],0,16)}"></td></tr>
+        <tr><th>활성 버전</th><td th:text="'v' + ${d['active_version']}"></td></tr>
+      </tbody></table>
+      <div class="actions"><a class="btn sec sm" target="_blank" rel="noopener" th:href="@{/consult/open/{i}(i=${d['doc_id']})}">원본 보기</a>
+        <a class="btn sec sm" th:href="@{/consult/open/{i}(i=${d['doc_id']},dl=true)}">내려받기</a>
+        <a class="btn sec sm" th:if="${d['latest_job_id'] != null}" th:href="@{/kb/jobs/{j}(j=${d['latest_job_id']})}">최근 작업</a></div></section>
+    <section class="panel"><h2>이력</h2>
+      <ul class="feed"><li th:each="h : ${d['history']}"><span class="badge" th:text="${h['what']}"></span><a th:text="${h['who']}"></a><span class="when" th:text="${#strings.substring(h['at'],5,16)}"></span></li></ul></section>
+  </div>
+
+  <section class="panel" sec:authorize="hasAnyRole('AGENCY_ADMIN','ADMIN')"><h2>관리</h2>
+    <div class="row">
+      <form th:if="${d['visibility']=='internal'}" th:action="@{/kb/docs/{i}/public(i=${d['doc_id']})}" method="post"><button type="submit">공개로 전환</button></form>
+      <form th:if="${d['visibility']=='public'}" th:action="@{/kb/docs/{i}/internal(i=${d['doc_id']})}" method="post"><button class="sec" type="submit">내부 전용으로</button></form>
+      <form th:if="${d['status']!='disabled'}" th:action="@{/kb/docs/{i}/disable(i=${d['doc_id']})}" method="post"><button class="sec" type="submit">검색에서 빼기</button></form>
+      <form th:if="${d['status']=='disabled'}" th:action="@{/kb/docs/{i}/enable(i=${d['doc_id']})}" method="post"><button class="sec" type="submit">다시 검색에 포함</button></form>
+    </div>
+    <p class="hint">공개로 전환하면 민원인 검색에도 나옵니다. 개인정보가 가려졌는지 아래 미리보기로 확인한 뒤 전환하세요.</p>
+    <h3 class="mt">정보 수정</h3>
+    <form method="post" th:action="@{/kb/docs/{i}/info(i=${d['doc_id']})}">
+      <div class="row"><label class="sr" for="it">제목</label><input id="it" name="title" type="text" required maxlength="200" th:value="${d['title']}">
+        <label class="sr" for="ic">분류</label><input id="ic" name="category" type="text" maxlength="60" placeholder="분류" th:value="${d['category']}">
+        <button class="sec" type="submit">제목·분류 저장</button></div>
+      <p class="hint">제목·분류만 바꿉니다. 내용은 그대로라 다시 임베딩하지 않습니다.</p>
+    </form>
+    <h3 class="mt">다시 임베딩</h3>
+    <form method="post" th:action="@{/kb/docs/{i}/reindex(i=${d['doc_id']})}">
+      <div class="row"><select name="runMode" aria-label="처리 시점"><option value="auto">자동(크기에 따라)</option><option value="now">바로 처리</option><option value="night">밤에 처리</option></select>
+        <button class="sec" type="submit">지금 파일로 다시 임베딩</button></div>
+      <p class="hint">같은 파일을 다시 읽어 나누고 임베딩합니다. 처리 설정이나 모델이 바뀌었을 때, 처리에 실패했을 때 씁니다.</p>
+    </form>
+    <h3 class="mt">파일 교체</h3>
+    <form method="post" enctype="multipart/form-data" data-upload th:action="@{/kb/docs/{i}/replace(i=${d['doc_id']},_csrf=${_csrf.token})}">
+      <label for="rf">고친 파일을 올리면 새 버전으로 임베딩하고, 끝나면 검색이 새 버전으로 바뀝니다.</label><div class="row"><input id="rf" name="file" type="file" required accept=".pdf,.docx,.hwpx,.hwp,.xlsx,.xls,.csv,.txt,.md,.ppt,.pptx">
+        <select name="runMode" aria-label="처리 시점"><option value="auto">자동(크기에 따라)</option><option value="now">바로 처리</option><option value="night">밤에 처리</option></select><label><input type="checkbox" name="ocr" value="true"> 깨지는 쪽 글자 인식</label><label><input type="checkbox" name="allowGarbled" value="true"> 글자가 깨지는 PDF 도</label><button class="sec" type="submit">교체</button></div>
+    </form>
+    <form class="mt" method="post" th:action="@{/kb/docs/{i}/delete(i=${d['doc_id']})}">
+      <label for="cf">문서 삭제 (되돌릴 수 없습니다. 확인 칸에 '삭제'라고 적으세요)</label>
+      <div class="row"><input id="cf" name="confirm" type="text" autocomplete="off" required><button class="sec" type="submit">삭제</button></div>
+    </form>
+  </section>
+  <p class="hint" sec:authorize="!hasAnyRole('AGENCY_ADMIN','ADMIN')">공개 전환·교체·삭제는 <a th:href="@{/login}">로그인</a>한 자료 담당·관리자만 할 수 있습니다.</p>
+
+  <section class="panel"><h2>본문 미리보기 (개인정보를 가린 뒤의 검색 단위)</h2>
+    <p class="mute" th:if="${#lists.isEmpty(chunks)}">아직 처리되지 않았습니다.</p>
+    <div th:each="c : ${chunks}"><p class="hint" th:text="'#' + ${c['chunk_no']} + (${c['page'] != null} ? ' · ' + ${c['page']} + '쪽' : '')"></p><div class="post-body mb" th:text="${c['text']}"></div></div>
+  </section>
+</main></body></html>

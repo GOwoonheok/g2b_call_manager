@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: pagehead('제한·허용 관계')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('relations')}"></aside>
+<main id="main"><div class="row"><h1>제한·허용 관계</h1><a class="btn sec" th:href="@{/graph}">지식그래프로 보기</a></div>
+  <p class="mute">제한업종 입찰 참여 시 대체 허용되는 업종입니다. 저장은 추가·삭제 이벤트 로그이며, '현재 유효'는 쌍마다 마지막 이벤트가 추가인 것입니다.</p>
+  <form class="panel filters" method="get" th:action="@{/relations}" role="search">
+    <div><label for="k">코드·업종명</label><input id="k" type="text" name="keyword" th:value="${keyword}"></div>
+    <div><label for="v">보기</label><select id="v" name="currentOnly"><option value="true" th:selected="${currentOnly}">현재 유효 관계</option><option value="false" th:selected="${!currentOnly}">이벤트 전체(추가·삭제)</option></select></div>
+    <div class="row"><button type="submit">조회</button><a class="btn sec" th:href="@{${base.replace('/relations?','/relations.xlsx?')}}">엑셀(.xlsx)</a></div>
+  </form>
+  <p class="mute">총 <strong th:text="${#numbers.formatInteger(pg.total,1,'COMMA')}">0</strong>건 · 방향: 제한업종 → 허용업종 <a th:href="@{/graph(view='industry')}">지식그래프로 보기</a></p>
+  <div class="tw"><table><caption class="skip">관계 목록</caption>
+    <thead><tr><th>제한업종</th><th>허용업종</th><th class="c-st">구분</th><th class="c-date">일자</th><th>사유</th></tr></thead>
+    <tbody><tr th:each="r : ${pg.rows}">
+      <td><a th:href="@{/industries/{c}(c=${r.restrict_code})}" th:text="${r.restrict_name}"></a><span class="sub" th:text="${r.restrict_code}"></span></td>
+      <td><a th:href="@{/industries/{c}(c=${r.allow_code})}" th:text="${r.allow_name}"></a><span class="sub" th:text="${r.allow_code}"></span></td>
+      <td><span class="badge" th:classappend="${r.event_type=='삭제'} ? 'st-REJECTED' : 'st-APPLIED'" th:text="${r.event_type}"></span></td><td class="nw" th:text="${r.event_date}"></td><td th:text="${r.reason}"></td></tr>
+      <tr th:if="${#lists.isEmpty(pg.rows)}"><td colspan="5" class="mute">조건에 맞는 관계가 없습니다.</td></tr></tbody></table></div>
+
+  <nav th:replace="~{layout :: pager(${pg}, ${base})}"></nav>
+</main></body></html>

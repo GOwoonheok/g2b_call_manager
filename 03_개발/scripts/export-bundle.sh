@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# 인터넷이 되는 PC 에서 폐쇄망 반입용 묶음을 만든다: 이미지 4개(tar) + 설치 파일 + 해시 목록.
+# 사용: bash scripts/export-bundle.sh [버전]   → dist/pps-bundle-<버전>/
+set -euo pipefail
+export MSYS_NO_PATHCONV=1
+ROOT="$(cd "$(dirname "$0")/.." && (pwd -W 2>/dev/null || pwd))"
+VER="${1:-0.1.0}"
+OUT="$ROOT/dist/pps-bundle-$VER"
+mkdir -p "$OUT/images" "$OUT/quadlet" "$OUT/conf"
+
+podman tag localhost/pps-web:dev   localhost/pps-web:$VER
+podman tag localhost/pps-proxy:dev localhost/pps-proxy:$VER
+podman tag localhost/pps-lawmcp:dev localhost/pps-lawmcp:$VER
+podman image exists docker.io/library/postgres:16 || podman pull -q docker.io/library/postgres:16 >/dev/null
+
+podman save -o "$OUT/images/pps-web-$VER.tar"   localhost/pps-web:$VER
+podman save -o "$OUT/images/pps-proxy-$VER.tar" localhost/pps-proxy:$VER
+podman save -o "$OUT/images/pps-lawmcp-$VER.tar" localhost/pps-lawmcp:$VER
+podman save -o "$OUT/images/postgres-16.tar"    docker.io/library/postgres:16
+
+cp "$ROOT"/deploy/quadlet/* "$OUT/quadlet/"
+cp "$ROOT/deploy/pps.env.example" "$OUT/conf/"
+cp "$ROOT/deploy/INSTALL.md" "$OUT/"
+sed -i "s/@VERSION@/$VER/g" "$OUT"/quadlet/*.container
+# 초기 적재 데이터(원본에서 변환한 TSV 3개)는 별도 반입 대상이다. 같은 묶음에 넣되 재배포 금지.
+mkdir -p "$OUT/import" && cp "$ROOT"/data/*.tsv "$OUT/import/" 2>/dev/null || true
+
+( cd "$OUT" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS )
+echo "완료: $OUT"; du -sh "$OUT" | cut -f1; wc -l < "$OUT/SHA256SUMS" | xargs echo "파일 수:"

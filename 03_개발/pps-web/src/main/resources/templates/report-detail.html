@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('영향 업종 상세')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('report')}"></aside>
+<main id="main">
+  <div class="row"><h1>영향 업종 상세</h1><a class="btn sec" th:href="@{/report} + ${listQs}">← 영향 업종 리스트</a></div>
+  <div th:replace="~{layout :: flash}"></div>
+  <nav th:replace="~{report :: tabs}"></nav>
+  <div class="pn">
+    <a class="btn sec" th:if="${nb['prev'] != null}" th:href="@{/report/detail/{s}/{i}(s=${nb['prev'].src},i=${nb['prev'].id},from=${from},to=${to},q=${q},status=${status})}">‹ 이전</a>
+    <span class="mute" th:if="${nb['prev'] == null}">이전 데이터가 없습니다</span>
+    <span class="mute" th:if="${nb['pos'] != null}" th:text="'목록 ' + ${nb['pos'].n} + '건 중 ' + ${nb['pos'].i} + '번째'"></span>
+    <a class="btn sec" th:if="${nb['next'] != null}" th:href="@{/report/detail/{s}/{i}(s=${nb['next'].src},i=${nb['next'].id},from=${from},to=${to},q=${q},status=${status})}">다음 ›</a>
+    <span class="mute" th:if="${nb['next'] == null}">다음 데이터가 없습니다</span>
+  </div>
+
+  <section class="panel">
+    <div class="row"><h2 th:text="${d.title}"></h2>
+      <span class="mute" th:text="'변경 ' + ${d.changed} + '건, 동일 ' + ${d.same} + '건'"></span>
+      <a class="btn sec sm" th:href="@{/report/detail/{s}/{i}/excel(s=${d.src},i=${d.id},p=${d.p})}">엑셀 다운로드</a>
+      <span class="badge" th:classappend="${d.status=='REGISTERED'} ? 'st-APPLIED' : (${d.status=='DISMISSED'} ? 'st-REJECTED' : (${d.status=='HOLD'} ? 'st-SUBMITTED' : ''))"
+            th:text="${d.status=='NEW'} ? '대기' : (${d.status=='HOLD'} ? '보류' : (${d.decisionKind != null} ? ${d.decisionKind} : '처리됨'))"></span></div>
+    <p><strong>법령</strong> <a th:href="@{/laws/{m}(m=${d.mst})}" th:text="${d.lawName}"></a>
+      <span class="mute" th:if="${d.cited != null}" th:text="' · 근거 ' + ${d.cited}"></span><span class="mute" th:if="${d.unitLabel != null}" th:text="' · ' + ${d.unitLabel}"></span></p>
+    <p th:if="${!#strings.isEmpty(d.summary)}"><strong>변경 요약</strong> <span th:text="${d.summary}"></span></p>
+    <p class="quote" th:if="${!#strings.isEmpty(d.evidence)}" th:text="${d.evidence}"></p>
+    <p th:if="${!#strings.isEmpty(d.reason)}"><strong>분석 및 추천 내용</strong> <span th:text="${d.reason}"></span></p>
+    <p class="mute" th:if="${d.aiStatus != 'DONE' and d.mode != 'DELETE'}">AI 판단 상태: <span th:text="${d.aiStatus}"></span> <span th:text="${d.aiNote}"></span></p>
+    <form th:if="${d.aiOn}" sec:authorize="hasAnyRole('MANAGER','ADMIN')" th:action="@{/report/detail/{s}/{i}/ai(s=${d.src},i=${d.id})}" method="post">
+      <input type="hidden" name="p" th:value="${d.p}"><input type="hidden" name="from" th:value="${from}"><input type="hidden" name="to" th:value="${to}">
+      <input type="hidden" name="q" th:value="${q}"><input type="hidden" name="status" th:value="${status}">
+      <button class="sec sm" type="submit">AI 판단 다시 실행</button></form>
+    <div class="row" th:if="${#lists.size(d.proposals) > 1}">
+      <span class="mute">이 조문의 제안 </span>
+      <a class="chip" th:each="x, it : ${d.proposals}" th:classappend="${it.index==d.p} ? 'on' : ''" th:href="@{/report/detail/{s}/{i}(s=${d.src},i=${d.id},p=${it.index},from=${from},to=${to})}" th:text="${x.name}"></a></div>
+  </section>
+
+  <section class="panel" th:if="${!#lists.isEmpty(d.diff)}">
+    <h2>관련 조문 (직전 버전과 비교)</h2>
+    <div th:each="x : ${d.diff}" class="cmp"><h3 th:text="${x.label}"></h3>
+      <div class="cmp-grid"><div><div class="cmp-h">변경 전</div><p><span th:each="s : ${x.oldSegs}" th:class="${s.k == 'del'} ? 'seg-del' : ''" th:text="${s.t} + ' '"></span></p></div>
+        <div><div class="cmp-h">변경 후</div><p><span th:each="s : ${x.newSegs}" th:class="${s.k == 'ins'} ? 'seg-ins' : ''" th:text="${s.t} + ' '"></span></p></div></div></div>
+  </section>
+  <section class="panel" th:if="${d.src == 'cand' and !#strings.isEmpty(d.text)}"><h2>조문 원문</h2><div class="law-text" th:text="${d.text}"></div></section>
+
+  <!-- ===== 항목별 카드 ===== -->
+  <form th:action="@{/report/detail/{s}/{i}/accept(s=${d.src},i=${d.id})}" method="post" class="panel" th:if="${d.mode == 'MODIFY' or d.mode == 'NEW'}">
+    <h2 th:text="${d.mode == 'NEW'} ? '신규 업종 등록 항목' : '업종 정보 항목별 검토'"></h2>
+    <p class="mute" th:text="'변경 항목 ' + ${d.changed} + '건 · 변동 없음 ' + ${d.same} + '건. 수용하면 업종 DB 에 반영되고 변경 내역에 남습니다. AI 추천이 없는 항목은 직접 입력으로 채울 수 있습니다.'"></p>
+    <input type="hidden" name="p" th:value="${d.p}"><input type="hidden" name="from" th:value="${from}"><input type="hidden" name="to" th:value="${to}">
+    <input type="hidden" name="q" th:value="${q}"><input type="hidden" name="status" th:value="${status}">
+    <div class="tw"><table class="card"><thead><tr><th>항목</th><th>기존 데이터</th><th>변경여부</th><th>추천 데이터</th><th>수용/반려/수정</th></tr></thead><tbody>
+      <tr th:each="r : ${d.card}">
+        <th scope="row" th:text="${r.label}"></th>
+        <td th:text="${#strings.isEmpty(r.old)} ? '-' : ${r.old}"></td>
+        <td th:classappend="${r.change=='추가'} ? 'k-add' : (${r.change=='수정'} ? 'k-mod' : 'k-same')" th:text="${r.change}"></td>
+        <td th:text="${#strings.isEmpty(r.rec)} ? '-' : ${r.rec}"></td>
+        <td th:if="${r.type != 'field'}" th:with="open=${d.status == 'NEW' or d.status == 'HOLD'}">
+          <span th:if="${r.type == 'info' and r.key != 'inclusion'}" class="mute">-</span>
+          <a th:if="${r.key == 'inclusion' and d.mode != 'NEW'}" th:href="@{/relations(keyword=${d.targetCode})}">포함관계 조회에서 확인·변경</a>
+          <span th:if="${r.key == 'inclusion' and d.mode == 'NEW'}" class="mute">등록 뒤 포함관계에서 추가</span>
+          <th:block th:if="${open}">
+            <input th:if="${r.type == 'code4'}" type="text" name="code4" th:value="${r.rec}" pattern="[0-9]{4}" maxlength="4" aria-label="신규 업종 코드(4자리)">
+            <input th:if="${r.type == 'date'}" type="date" name="change_date" th:value="${r.rec}" aria-label="변경발생일">
+            <select th:if="${r.type == 'reason'}" name="change_reason" aria-label="변경사유"><option th:each="x : ${d.reasons}" th:value="${x}" th:text="${x}" th:selected="${x == r.rec}"></option></select>
+            <input th:if="${r.type == 'detail'}" type="text" name="change_detail" th:value="${r.rec}" maxlength="300" aria-label="변경사유 상세">
+          </th:block>
+          <span th:if="${!open and r.type != 'info'}" class="mute">-</span>
+        </td>
+        <td th:if="${r.type == 'field'}" th:with="done=${d.status != 'NEW' and d.status != 'HOLD'}, saved=${d.choices[r.key]}">
+          <div th:if="${done}"><span th:text="${saved == null ? '-' : (saved['choice']=='apply' ? '추천 적용' : (saved['choice']=='edit' ? '직접 수정: ' + saved['value'] : '기존 유지'))}"></span></div>
+          <div th:unless="${done}">
+            <label th:if="${r.hasKeep}"><input type="radio" th:name="'choice_' + ${r.key}" value="keep" th:checked="${r.choice=='keep'}"> 기존 유지</label>
+            <label th:if="${r.hasRec}"><input type="radio" th:name="'choice_' + ${r.key}" value="apply" th:checked="${r.choice=='apply'}"> 추천 적용</label>
+            <label><input type="radio" th:name="'choice_' + ${r.key}" value="edit" th:checked="${r.choice=='edit'}"> 직접 입력</label>
+            <input type="text" th:name="'edit_' + ${r.key}" th:value="${r.init}" th:attr="maxlength=${r.max},aria-label=${r.label} + ' 직접 입력'">
+          </div></td></tr></tbody></table></div>
+    <div th:if="${d.status == 'NEW' or d.status == 'HOLD'}">
+      <p class="hint">변경발생일이 내일 이후면 그날 반영하도록 예약하고, 오늘이나 지난 날짜면 바로 반영합니다. 법령ID·조문번호·URL 은 근거법령에서 자동으로 정해집니다.</p>
+      <div class="actions" sec:authorize="hasAnyRole('MANAGER','ADMIN')">
+        <button type="submit" name="action" value="all" th:disabled="${d.recCount == 0}">추천 전체 수용</button>
+        <button type="submit" name="action" value="selected" class="sec">선택 내용 반영</button>
+      </div>
+    </div>
+    <p th:if="${d.crId != null}">변경 요청서 <a th:href="@{/requests/{i}(i=${d.crId})}" th:text="'#' + ${d.crId}"></a> · 처리자 <span th:text="${d.decidedBy}"></span> <span th:if="${d.decisionNote}" th:text="'· ' + ${d.decisionNote}"></span></p>
+  </form>
+
+  <section class="panel" th:if="${d.mode == 'DELETE' and (d.status == 'NEW' or d.status == 'HOLD')}" sec:authorize="hasAnyRole('MANAGER','ADMIN')">
+    <h2>법령 폐지 — 삭제 요청</h2>
+    <form th:action="@{/report/detail/imp/{i}/delete(i=${d.id})}" method="post">
+      <input type="hidden" name="p" th:value="${d.p}"><input type="hidden" name="from" th:value="${from}"><input type="hidden" name="to" th:value="${to}">
+      <label for="dn">사유 (선택)</label><input id="dn" name="note" maxlength="300"><div class="actions"><button class="bad" type="submit">삭제 요청서 만들기</button></div></form>
+  </section>
+
+  <!-- ===== 반려 · 보류 · 확인 완료 ===== -->
+  <section class="panel" th:if="${d.status == 'NEW' or d.status == 'HOLD'}" sec:authorize="hasAnyRole('MANAGER','ADMIN')">
+    <h2>그 밖의 처리</h2>
+    <form method="post" th:action="@{/report/detail/{s}/{i}/reject(s=${d.src},i=${d.id})}">
+      <input type="hidden" name="p" th:value="${d.p}"><input type="hidden" name="from" th:value="${from}"><input type="hidden" name="to" th:value="${to}">
+      <input type="hidden" name="q" th:value="${q}"><input type="hidden" name="status" th:value="${status}">
+      <label for="note">반려 사유 / 메모 (반려는 4자 이상 필수)</label><input id="note" name="note" maxlength="300">
+      <div class="actions">
+        <button class="bad" type="submit">반려</button>
+        <button class="sec" type="submit" th:formaction="@{/report/detail/{s}/{i}/hold(s=${d.src},i=${d.id})}">보류</button>
+        <button class="sec" type="submit" th:formaction="@{/report/detail/{s}/{i}/nochange(s=${d.src},i=${d.id})}">확인 완료(변경 없음)</button>
+      </div></form>
+  </section>
+  <section class="panel" th:if="${d.status == 'DISMISSED'}"><p>반려됨 · 처리자 <span th:text="${d.decidedBy}"></span> · 사유 <span th:text="${d.decisionNote}"></span></p></section>
+
+</main></body></html>

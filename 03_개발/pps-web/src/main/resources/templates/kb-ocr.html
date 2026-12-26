@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: pagehead('글자 인식 작업')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('kb')}"></aside>
+<main id="main">
+  <p><a th:href="@{/kb/new}">← 자료 등록</a> · <a th:href="@{/kb/docs}">문서 관리</a><span th:if="${one}"> · <a th:href="@{/kb/ocr}">글자 인식 작업 전체</a></span></p>
+  <h1>글자 인식 작업</h1>
+  <p class="mute">글자가 깨지는 PDF 를 올릴 때 "깨지는 쪽을 AI 로 읽어서 등록"을 고르면 여기서 처리합니다. 깨지는 쪽만 그림으로 바꿔 AI 가 글자를 옮겨 적고, 멀쩡한 쪽은 그대로 둡니다. 끝나면 자동으로 등록되어 임베딩으로 넘어갑니다.</p>
+  <div class="notice" th:if="${why != null}" th:text="${why}"></div>
+  <div th:replace="~{layout :: flash}"></div>
+  <p class="mute">읽는 모델: <strong th:text="${model}">-</strong><span th:if="${active}" id="auto-reload" data-sec="5"> · 처리 중이라 5초마다 자동으로 새로 고칩니다.</span></p>
+  <script th:if="${active}" th:src="@{/js/kb-upload.js}" defer></script>
+  <div class="tw"><table><caption class="skip">글자 인식 작업 목록</caption>
+    <thead><tr><th class="c-num">번호</th><th>파일</th><th class="c-st">상태</th><th>진행</th><th>내용</th><th class="c-date">시작</th><th class="c-date">끝</th></tr></thead><tbody>
+    <tr th:each="j : ${items}"><td class="nw"><a th:href="@{/kb/ocr/{i}(i=${j.id})}" th:text="${j.id}"></a></td>
+      <td><span th:text="${j.title}"></span><span class="sub" th:text="${j.fileName} + ' · 올린 사람 ' + ${j.owner}"></span></td>
+      <td><span class="badge" th:classappend="${j.status=='done'} ? 'st-APPLIED' : (${j.status=='fail'} ? 'st-REJECTED' : 'st-SUBMITTED')"
+                th:text="${j.status=='done'} ? '완료' : (${j.status=='fail'} ? '실패' : (${j.status=='run'} ? '읽는 중' : '대기'))"></span></td>
+      <td class="nw"><progress max="100" th:value="${j.pct()}"></progress> <span th:text="${j.pct()} + '%'"></span><span class="sub" th:if="${j.target > 0}" th:text="${j.read} + ' / ' + ${j.target} + '쪽 (전체 ' + ${j.pages} + '쪽)'"></span></td>
+      <td><span th:text="${j.message}"></span> <a th:if="${j.docId != null}" th:href="@{/kb/docs/{i}(i=${j.docId})}">문서 보기</a></td>
+      <td class="nw" th:text="${#temporals.format(j.started, 'MM-dd HH:mm')}"></td><td class="nw" th:text="${j.ended != null} ? ${#temporals.format(j.ended, 'MM-dd HH:mm')} : '-'"></td></tr>
+    <tr th:if="${#lists.isEmpty(items)}"><td colspan="7" class="mute">작업이 없습니다. 서버를 다시 켜면 이전 작업 기록은 지워집니다.</td></tr>
+  </tbody></table></div>
+  <p class="hint">한 쪽에 15초쯤 걸립니다(깨지는 쪽이 200쪽이면 1시간 안팎). 진행 중에 서버를 다시 켜면 작업이 사라지므로 다시 올려야 합니다. AI 가 읽은 글이라 드물게 오자가 있을 수 있으니, 답변의 근거는 "해당 쪽 열기"로 원문을 확인하세요.</p>
+</main></body></html>

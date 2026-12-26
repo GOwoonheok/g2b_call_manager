@@ -1,0 +1,15 @@
+# pps-lawmcp: 법제처 OPEN API 를 MCP 도구로 감싼 korean-law-mcp (광진구청 AI동호회 제작, MIT) 를 사내 전용 HTTP 서버로 띄운다.
+# 인터넷이 되는 PC 에서 이미지로 만들어 폐쇄망에 반입한다(폐쇄망에서는 npm 을 쓰지 않는다).
+# 버전을 고정한다. 올릴 때는 숫자를 바꾸고 다시 빌드·검증한다.
+FROM docker.io/library/node:22-alpine
+ARG MCP_VERSION=4.15.75
+# 설치 스크립트를 돌리지 않고(--ignore-scripts) 선택 의존성을 뺀다: 제작자가 안내한 설치 방법.
+RUN npm install --ignore-scripts --omit=optional --no-audit --no-fund -g korean-law-mcp@${MCP_VERSION} \
+ && npm cache clean --force \
+ && adduser -D -H -u 10002 lawmcp
+USER 10002
+ENV PORT=8000 MCP_HTTP_HOST=0.0.0.0 NODE_ENV=production
+EXPOSE 8000
+# 인증값(LAW_OC)은 이미지·환경변수에 두지 않는다. pps-web 이 요청마다 머리말로 넘긴다.
+# MCP_AUTH_TOKEN(사내 호출용 토큰)은 실행할 때 비밀로 넣는다.
+ENTRYPOINT ["korean-law-mcp","--mode","http","--port","8000"]

@@ -1,0 +1,33 @@
+[Unit]
+Description=PPS 업종 DB - 웹 애플리케이션
+After=pps-db.service
+Requires=pps-db.service
+
+[Container]
+ContainerName=pps-web
+Image=localhost/pps-web:@VERSION@
+Network=pps-back.network
+Network=pps-front.network
+EnvironmentFile=/srv/pps/conf/pps.env
+Secret=pps_db_password,type=env,target=PPS_DB_PASSWORD
+Secret=pps_bootstrap_password,type=env,target=PPS_BOOTSTRAP_PASSWORD
+Secret=pps_secret_key,type=env,target=PPS_SECRET_KEY
+Secret=pps_lawmcp_token,type=env,target=PPS_LAWMCP_TOKEN
+Volume=/srv/pps/import:/srv/pps/import:ro,Z
+ReadOnly=true
+Tmpfs=/tmp
+NoNewPrivileges=true
+DropCapability=ALL
+PodmanArgs=--memory=1g
+PodmanArgs=--pids-limit=400
+HealthCmd=curl -fsS http://localhost:8080/pps-industry/actuator/health/liveness || exit 1
+HealthInterval=15s
+HealthStartPeriod=60s
+LogDriver=journald
+
+[Service]
+Restart=always
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

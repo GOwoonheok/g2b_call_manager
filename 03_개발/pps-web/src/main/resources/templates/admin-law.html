@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: pagehead('법제처 연계 설정')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('lawcfg')}"></aside>
+<main id="main">
+  <div class="row"><h1>법제처 연계 설정</h1><a class="btn sec" th:href="@{/laws}">법령 화면</a></div>
+  <p class="mute">법제처 국가법령정보 공동활용 Open API 를 부르는 데 필요한 설정입니다. 브라우저는 법제처에 직접 가지 않고 이 서버만 호출합니다. 폐쇄망에서는 서버가 법제처(또는 중계 주소)에 닿아야 하며, 인증값에 등록한 서버 IP 와 달라지면 응답이 오지 않습니다.</p>
+  <div th:replace="~{layout :: flash}"></div>
+  <div class="notice" th:unless="${keyOk}">키 암호화용 비밀(<code>PPS_SECRET_KEY</code>, 16자 이상)이 없어 <strong>인증값을 저장할 수 없습니다.</strong> 서버 설정에서 비밀을 등록한 뒤 다시 시도하세요.</div>
+
+  <section class="panel" aria-labelledby="h1"><h2 id="h1">현재 상태</h2>
+    <table><tbody>
+      <tr><th>호출</th><td><span class="badge" th:classappend="${st.live} ? 'st-ACTIVE' : 'st-SUBMITTED'" th:text="${st.live} ? '사용 중' : (${st.enabled} ? '인증값 없음' : '꺼짐')"></span></td></tr>
+      <tr><th>인증값(OC)</th><td th:text="${e.ocFromDb} ? '화면에서 저장됨 (암호화)' : (${e.ocFromEnv} ? '서버 환경 설정 사용' : '없음')"></td></tr>
+      <tr><th>오늘 호출 / 상한</th><td th:text="${st.todayCalls} + ' / ' + ${st.dailyCap}"></td></tr>
+      <tr><th>마지막 수정</th><td th:text="${v.updated_by != null} ? ${v.updated_by + ' · ' + #dates.format(v.updated_at, 'yyyy-MM-dd HH:mm')} : '-'"></td></tr>
+    </tbody></table></section>
+
+  <section class="panel" aria-labelledby="h2"><h2 id="h2">설정</h2>
+    <form th:action="@{/admin/law}" method="post">
+      <div class="fgrid">
+        <div><label for="u">기준 주소</label><input id="u" name="baseUrl" type="text" required th:value="${v.base_url}"><p class="hint">공개 기본값 <code>https://www.law.go.kr/DRF</code>. 중계 서버를 쓰면 그 주소.</p></div>
+        <div><label for="o">인증값(OC) <span class="mute" th:if="${v.oc_set}">(저장됨 — 비워 두면 유지)</span></label>
+          <input id="o" name="oc" type="password" autocomplete="new-password" th:disabled="${!keyOk}" placeholder="저장 후에는 다시 표시되지 않습니다">
+          <label class="inline-label" th:if="${v.oc_set}"><input type="checkbox" name="clearOc" value="true"> 저장된 인증값 삭제</label></div>
+        <div><label for="c">하루 호출 상한</label><input id="c" name="dailyCap" type="number" min="1" max="5000" th:value="${v.daily_cap}"></div>
+        <div><label for="t">제한 시간(초)</label><input id="t" name="timeoutSec" type="number" min="3" max="120" th:value="${v.timeout_sec}"></div>
+      </div>
+      <p class="mt"><label class="inline-label"><input type="checkbox" name="enabled" value="true" th:checked="${v.enabled}"> 법제처 연계 사용 (끄면 저장된 법령에서만 찾습니다)</label></p>
+      <button type="submit">저장</button>
+    </form>
+    <form class="mt" th:action="@{/admin/law/test}" method="post"><button class="sec" type="submit" th:disabled="${!e.ocFromDb and !e.ocFromEnv}">연결 시험 (검색 1회 호출)</button>
+      <span class="hint">‘근로기준법’ 검색을 한 번 보내고 응답의 구조만 확인합니다. 호출 횟수에 포함됩니다.</span></form>
+    <div th:if="${shape != null}" class="mt"><strong>응답 구조(키 이름만)</strong><pre class="law-text" th:text="${shape}"></pre>
+      <p class="hint">필드 이름이 설계와 다르면 알려 주세요. 해석기(parseSearch·parseUnits)를 실제 응답에 맞춥니다.</p></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h3"><h2 id="h3">최근 호출 기록 <span class="mute">(본문·인증값 저장 안 함)</span></h2>
+    <div class="tw"><table><thead><tr><th>시각</th><th>사용자</th><th>용도</th><th>결과</th><th>ms</th><th>바이트</th><th>오류</th></tr></thead><tbody>
+      <tr th:each="c : ${calls}"><td th:text="${#dates.format(c.ts, 'yyyy-MM-dd HH:mm:ss')}"></td><td th:text="${c.actor}"></td><td th:text="${c.purpose}"></td><td th:text="${c.status}"></td><td th:text="${c.millis}"></td><td th:text="${c.resp_bytes}"></td><td th:text="${c.error}"></td></tr>
+      <tr th:if="${#lists.isEmpty(calls)}"><td colspan="7" class="mute">기록이 없습니다.</td></tr></tbody></table></div></section>
+</main></body></html>

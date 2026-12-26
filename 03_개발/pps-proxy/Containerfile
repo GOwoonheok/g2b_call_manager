@@ -1,0 +1,6 @@
+FROM docker.io/library/nginx:1.27-alpine
+COPY nginx.conf /etc/nginx/nginx.conf
+COPY pps_proxy_headers.conf /etc/nginx/pps_proxy_headers.conf
+RUN rm -f /etc/nginx/conf.d/default.conf
+USER 101
+EXPOSE 8443

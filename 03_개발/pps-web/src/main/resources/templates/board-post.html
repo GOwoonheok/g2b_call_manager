@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: pagehead(${p.title})}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('board')}"></aside>
+<main id="main">
+  <p><a th:href="@{/board}">← 게시판</a></p>
+  <div class="row"><h1 th:text="${p.title}"></h1><span class="badge" th:text="${kinds[p.kind]}"></span></div>
+  <p class="mute" th:text="${p.created_by} + ' · ' + ${#dates.format(p.created_at, 'yyyy-MM-dd HH:mm')} + (${p.updated_at != null} ? ' · 수정 ' + ${#dates.format(p.updated_at, 'yyyy-MM-dd HH:mm')} : '')"></p>
+  <section class="panel"><div class="post-body" th:text="${p.body}"></div></section>
+  <div class="actions" th:if="${mine}">
+    <a class="btn sec" th:href="@{/board/{i}/edit(i=${p.id})}">고치기</a>
+    <form th:action="@{/board/{i}/delete(i=${p.id})}" method="post"><button class="sec" type="submit">지우기</button></form>
+  </div>
+</main></body></html>

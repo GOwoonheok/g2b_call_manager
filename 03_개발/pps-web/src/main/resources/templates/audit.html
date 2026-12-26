@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: pagehead('감사 로그')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('audit')}"></aside>
+<main id="main"><h1>감사 로그</h1>
+  <div class="tw"><table><thead><tr><th>시각</th><th>사용자</th><th>작업</th><th>대상</th><th>상세</th></tr></thead><tbody>
+    <tr th:each="a : ${rows}"><td th:text="${#dates.format(a.ts, 'yyyy-MM-dd HH:mm:ss')}"></td><td th:text="${a.actor}"></td><td th:text="${a.action}"></td><td th:text="${a.target}"></td><td th:text="${a.detail}"></td></tr></tbody></table></div>
+</main></body></html>

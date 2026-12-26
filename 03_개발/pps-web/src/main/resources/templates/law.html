@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead(${v.name})}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('laws')}"></aside>
+<main id="main">
+  <p><a th:href="@{/laws}">← 법령조회</a></p>
+  <div class="row"><h1 th:text="${v.name}"></h1><span class="badge" th:text="${v.kind}"></span></div>
+  <p class="mute" th:text="${v.authority} + ' · 시행 ' + ${v.effective_date} + (${v.promulgation_date != null} ? ' · 공포 ' + ${v.promulgation_date} : '') + (${v.promulgation_no != null and !#strings.isEmpty(v.promulgation_no)} ? ' 제' + ${v.promulgation_no} + '호' : '') + (${v.amendment_type != null and !#strings.isEmpty(v.amendment_type)} ? ' · ' + ${v.amendment_type} : '')"></p>
+  <div th:replace="~{layout :: flash}"></div>
+  <div class="msg err" th:if="${loadError != null}" th:text="${loadError}"></div>
+  <div class="row mb">
+    <form class="row" method="get" th:action="@{/laws/{m}(m=${v.mst})}" role="search">
+      <label class="skip" for="q">조문에서 찾기</label><input id="q" name="q" type="text" maxlength="60" th:value="${q}" placeholder="조문에서 찾을 말 (예: 수의계약)">
+      <button class="sec" type="submit">조문 찾기</button><a class="btn sec" th:if="${!#strings.isEmpty(q)}" th:href="@{/laws/{m}(m=${v.mst})}">전체 조문</a></form>
+    <a class="btn sec" target="_blank" rel="noopener noreferrer" th:href="'https://www.law.go.kr/LSW/lsInfoP.do?lsiSeq=' + ${v.mst}">법제처에서 보기</a>
+    <form method="post" th:action="@{/laws/{m}/load(m=${v.mst})}" sec:authorize="hasAnyRole('MANAGER','ADMIN')"><button class="sec" type="submit" th:disabled="${!ready}">조문 다시 가져오기</button></form>
+  </div>
+  <div class="lawgrid">
+    <section class="panel" aria-labelledby="h1"><h2 id="h1" th:text="'조문 ' + ${#lists.size(units)} + '개'"></h2>
+      <p class="mute" th:if="${#lists.isEmpty(units)}" th:text="${!#strings.isEmpty(q)} ? '찾는 말이 든 조문이 없습니다.' : '조문이 없습니다.'"></p>
+      <ul class="scroll-list plain"><li th:each="x : ${units}" th:classappend="${u != null and u.unit_key == x.unit_key} ? 'on'">
+        <a th:href="@{/laws/{m}(m=${v.mst},key=${x.unit_key},q=${q})}" th:text="${x.label} + (${!#strings.isEmpty(x.title)} ? ' ' + ${x.title} : '')"></a></li></ul></section>
+    <section class="panel" aria-labelledby="h2" th:if="${u != null}"><h2 id="h2" th:text="${u.label} + (${!#strings.isEmpty(u.title)} ? ' ' + ${u.title} : '')"></h2>
+      <pre class="law-text" th:text="${u.text}"></pre></section>
+  </div>
+</main></body></html>

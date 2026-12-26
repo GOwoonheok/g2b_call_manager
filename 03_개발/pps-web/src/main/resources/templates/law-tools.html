@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('법령 도구')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('laws')}"></aside>
+<main id="main">
+  <div class="row"><h1>법령 도구</h1>
+    <span class="badge" th:classappend="${info['alive']} ? 'st-ACTIVE' : 'st-SUBMITTED'" th:text="${info['alive']} ? 'MCP 서버 연결됨' : (${info['enabled']} ? 'MCP 서버 응답 없음' : 'MCP 서버 미설정')"></span></div>
+  <p class="mute">법령 MCP 서버(korean-law-mcp)를 거쳐 법제처에서 법령·행정규칙·판례·해석례·자치법규를 찾습니다. 조회만 합니다.</p>
+  <div class="notice" th:unless="${info['enabled']}">법령 MCP 서버 주소가 설정되지 않았습니다. 설치 안내서(INSTALL.md)의 pps-lawmcp 항목을 확인하세요.</div>
+  <div class="notice" th:if="${info['enabled'] and !ready}">법제처 인증값(OC)이 저장돼 있지 않습니다. 관리자가 <em>관리자 &gt; 법제처 연계 설정</em>에서 입력해야 합니다.</div>
+
+  <form class="panel filters" method="get" th:action="@{/laws/tools}" role="search">
+    <div><label for="job">할 일</label><select id="job" name="job">
+      <option th:each="x : ${jobs}" th:value="${x.key}" th:text="${x.title}" th:selected="${x.key == job.key}"></option></select></div>
+    <div th:if="${job.idHint != null}"><label for="id">번호</label><input id="id" type="text" name="id" th:value="${id}" maxlength="20" required th:placeholder="${job.idHint}"></div>
+    <div th:if="${job.hint != null}"><label for="q" th:text="${job.idHint != null} ? '조문 (선택)' : '찾을 말'"></label><input id="q" type="text" name="q" th:value="${q}" maxlength="200" th:required="${job.idHint == null}" th:placeholder="${job.hint}"></div>
+    <div class="end"><button type="submit">실행</button></div>
+  </form>
+  <p class="hint">할 일을 바꾼 뒤에는 <em>실행</em>을 한 번 눌러 입력 칸을 맞춘 다음 값을 넣으세요. 종합 조사는 법제처를 여러 번 불러 1분 넘게 걸릴 수 있습니다.</p>
+
+  <div class="msg err" th:if="${error != null}" th:text="${error}"></div>
+  <section class="panel" th:if="${result != null}" aria-labelledby="rh"><h2 id="rh" th:text="${job.title} + ' 결과'"></h2>
+    <p class="mute" th:if="${#strings.isEmpty(result)}">결과가 비어 있습니다.</p>
+    <pre class="law-text" th:unless="${#strings.isEmpty(result)}" th:text="${result}"></pre></section>
+
+  <details class="panel mt"><summary>MCP 서버 정보</summary>
+    <table class="mt"><tbody>
+      <tr><th>서버</th><td th:text="${info['alive']} ? ${info['name']} + ' ' + ${info['version']} : '-'"></td></tr>
+      <tr><th>공개 도구 수</th><td th:text="${info['alive']} ? ${info['tools']} : '-'"></td></tr>
+      <tr th:if="${info['error'] != null}"><th>오류</th><td th:text="${info['error']}"></td></tr>
+      <tr><th>인증값</th><td>법제처 인증값은 MCP 서버에 저장하지 않고, 이 플랫폼이 요청할 때마다 넘깁니다.</td></tr>
+      <tr><th>기록</th><td>호출 기록에는 도구 이름만 남고 검색어·본문은 남기지 않습니다. 하루 호출 상한은 법령조회와 함께 셉니다.</td></tr>
+    </tbody></table>
+  </details>
+</main></body></html>

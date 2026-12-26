@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('자료 현황')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('kb')}"></aside>
+<main id="main">
+  <div class="row"><h1>자료 현황</h1><a class="btn" sec:authorize="hasAnyRole('AGENCY_ADMIN','ADMIN')" th:href="@{/kb/new}">자료 등록</a></div>
+  <p class="mute">AI 상담이 답할 때 쓰는 매뉴얼·업무 자료의 등록과 처리 상태입니다.</p>
+  <div class="notice" th:unless="${configured}">기관특화 검색 서비스가 연결되지 않았습니다. 관리자가 <em>공용 연계 설정</em>에서 상태를 확인해야 합니다.</div>
+  <div th:replace="~{layout :: flash}"></div>
+  <th:block th:if="${st != null}">
+    <div class="grid g4 mb">
+      <a class="panel stat stat-link" th:href="@{/kb/docs(status='indexed')}"><span th:text="${st['docs']['indexed']}">0</span><small>검색 가능한 문서</small></a>
+      <a class="panel stat stat-link" th:href="@{/kb/docs(status='scheduled')}"><span th:text="${st['docs']['scheduled']}">0</span><small>처리 예약</small></a>
+      <a class="panel stat stat-link" th:href="@{/kb/docs(status='running')}"><span th:text="${st['docs']['processing']}">0</span><small>처리 중</small></a>
+      <a class="panel stat stat-link st-bad" th:href="@{/kb/docs(status='failed')}"><span th:text="${st['docs']['failed']}">0</span><small>처리 실패</small></a>
+      <div class="panel stat"><span th:text="${st['chunks']}">0</span><small>검색 단위(청크)</small></div>
+    </div>
+    <div class="grid g2">
+      <section class="panel"><h2>자료 종류별</h2>
+        <table><thead><tr><th>종류</th><th class="right">문서</th><th class="right">청크</th><th>마지막 등록</th></tr></thead><tbody>
+          <tr th:each="k : ${st['by_kind']}"><td th:text="${k['label']}"></td><td class="right" th:text="${k['docs']}"></td><td class="right" th:text="${k['chunks']}"></td>
+            <td th:text="${k['last_uploaded_at'] != null} ? ${#strings.substring(k['last_uploaded_at'],0,10)} : '-'"></td></tr></tbody></table></section>
+      <section class="panel"><h2>처리 일정</h2>
+        <table><tbody>
+          <tr><th>밤 처리 시간</th><td th:text="${st['schedule']['window']['start']} + ' ~ ' + ${st['schedule']['window']['end']}"></td></tr>
+          <tr><th>지금</th><td><span class="badge" th:classappend="${st['schedule']['window_open']} ? 'st-ACTIVE' : 'st-SUBMITTED'" th:text="${st['schedule']['window_open']} ? '처리 시간' : '낮 (바로 처리만)'"></span></td></tr>
+          <tr><th>대기 · 실행</th><td th:text="${st['schedule']['scheduled']} + '건 예약 · ' + ${st['schedule']['running']} + '건 실행'"></td></tr>
+          <tr><th>오늘 바로 처리</th><td th:text="${st['schedule']['now_used_today']} + ' / ' + ${st['schedule']['now_daily_limit']}"></td></tr>
+          <tr><th>처리 워커</th><td><span class="badge" th:classappend="${st['worker']['alive']} ? 'st-ACTIVE' : 'st-REJECTED'" th:text="${st['worker']['alive']} ? '동작 중' : '멈춤'"></span></td></tr>
+        </tbody></table></section>
+    </div>
+    <div class="grid g2">
+      <section class="panel"><div class="row"><h2>최근 문서</h2><a th:href="@{/kb/docs}">전체</a></div>
+        <p class="mute" th:if="${#lists.isEmpty(recent)}">등록된 문서가 없습니다.</p>
+        <ul class="feed"><li th:each="d : ${recent}"><span class="badge" th:classappend="${d['visibility']=='public'} ? 'st-APPLIED' : 'st-REJECTED'" th:text="${d['visibility']=='public'} ? '공개' : '내부'"></span>
+          <a th:href="@{/kb/docs/{i}(i=${d['doc_id']})}" th:text="${d['title']}"></a><span class="when" th:text="${#strings.substring(d['updated_at'],0,10)}"></span></li></ul></section>
+      <section class="panel"><div class="row"><h2>최근 작업</h2><a th:href="@{/kb/jobs}">전체</a></div>
+        <p class="mute" th:if="${#lists.isEmpty(jobs)}">작업이 없습니다.</p>
+        <ul class="feed"><li th:each="j : ${jobs}"><span class="badge" th:classappend="${j['status']=='done'} ? 'st-APPLIED' : (${j['status']=='failed'} ? 'st-REJECTED' : 'st-SUBMITTED')" th:text="${j['status']}"></span>
+          <a th:href="@{/kb/jobs/{i}(i=${j['job_id']})}" th:text="${j['title']}"></a><span class="when" th:text="${j['finished_at'] != null} ? ${#strings.substring(j['finished_at'],5,16)} : '-'"></span></li></ul></section>
+    </div>
+  </th:block>
+</main></body></html>

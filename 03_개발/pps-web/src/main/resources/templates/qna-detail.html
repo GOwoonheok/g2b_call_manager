@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('민원 Q&A 상세')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('qna')}"></aside>
+<main id="main">
+  <div class="row"><h1 th:text="'Q&A #' + ${r.id}"></h1><a class="btn sec" th:href="@{/qna}">← 목록</a></div>
+  <div th:replace="~{layout :: flash}"></div>
+  <section class="panel">
+    <p><strong>문의처</strong> <span th:text="${r.org}"></span> · <strong>업종</strong>
+      <a th:if="${r.industry_code4 != null}" th:href="@{/industries/{c}(c=${r.industry_code4})}" th:text="${r.industry_code4} + ' ' + ${r.industry_name}"></a><span th:if="${r.industry_code4 == null}" class="mute">연결 없음</span></p>
+    <h2>문의 사항</h2><p class="pre" th:text="${r.question}"></p>
+    <h2>응답 내용 <span class="badge st-INFO" th:if="${r.ai_used}" th:text="'AI 초안 · ' + ${r.ai_model}"></span></h2>
+    <p class="pre" th:if="${r.answer != null}" th:text="${r.answer}"></p><p class="mute" th:if="${r.answer == null}">아직 응답이 없습니다.</p>
+    <p th:if="${r.law_refs != null and !#strings.isEmpty(r.law_refs)}"><strong>참고 법령</strong> <span th:text="${r.law_refs}"></span></p>
+    <p class="hint" th:text="'등록 ' + ${r.created_by} + ' · 수정 ' + ${r.updated_by} + ' ' + ${#dates.format(r.updated_at, 'yyyy-MM-dd HH:mm')}"></p>
+    <div class="actions" sec:authorize="hasAnyRole('REVIEWER','AGENT','AGENCY_ADMIN','ADMIN')">
+      <a class="btn" th:href="@{/qna/{i}/edit(i=${r.id})}">수정 · 응답 작성</a>
+      <form sec:authorize="isAuthenticated()" th:action="@{/qna/{i}/delete(i=${r.id})}" method="post"><button class="bad" type="submit">삭제</button></form></div>
+  </section>
+</main></body></html>
