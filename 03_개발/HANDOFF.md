@@ -68,3 +68,12 @@
 
 ## 사이트 아이콘(2026-12-27)
 - `static/favicon.svg`(파란 바탕 둥근 네모에 흰색 G), `layout.html` 머리말에 `<link rel="icon">` 추가. 확인: `/favicon.svg` 200 image/svg+xml.
+
+## GitHub 등록과 다음에 이어서 할 일(2026-12-27)
+- 저장소: `https://github.com/GOwoonheok/g2b_call_manager.git`(공개, `main`). git 저장소는 프로젝트 최상위(`03_업종DB관리`)에 있음. 작성자는 `GOwoonheok` + GitHub 비공개용 주소(로컬 설정).
+- 올리지 않는 것(`.gitignore`): `99_PPS_AI/`, 모든 위치의 `.dev-secrets/`·`*_password`·`*_secret`·`*_token`·`secret_key`, `03_개발/.dev-agency/`, 수집 원본(`01_소스분석/_수집원본/`, `*.tsv`), `graphify-out/`, `NUL`, `*.lock`, `*.log`, `.claude/`.
+- 주의: `03_개발` 옆에 이름 끝에 보이지 않는 글자(U+F00A)가 붙은 폴더가 있고 그 안에 비밀번호 사본 2개가 있음. 첫 커밋에 섞였다가 push 전에 커밋·기록에서 제거함. 폴더는 지우지 않음(사용자 결정 대기). push 전에는 `git ls-files | grep -c "dev-secrets\|_password"` 가 0 인지 볼 것.
+- 고친 내용은 자동으로 올라가지 않음. 사용자가 요청할 때만 커밋·push.
+- 회사 PC 에서 따로 준비: 비밀값, 기준 데이터 tsv, 99_PPS_AI, 지식 자료·임베딩, Podman·Ollama·모델.
+- 현재 상태: 사용자가 「편집-조달제도기본서 1권」(문서 20)에 글자 인식을 돌림 → 270/358쪽 읽음, 20쪽은 일부 실패. 활성 LLM 프로필을 사용자가 gemma4:12b 로 바꿔 상담에 쓰는 중.
+- 다음에 볼 만한 것(요청 시): 일부 실패한 20쪽 원인 확인, 글자 인식 작업 기록의 DB 보관(재시작 시 사라짐), 내부 vLLM 에서 생각 단계 끄기 설정 확인, 사이트 아이콘 글자·색 조정.
