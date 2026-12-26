@@ -2,6 +2,19 @@
 
 > 이 묶음은 **개발 PC 에서만 시험**했다(Podman 6.2). 대상 서버(Rocky 8 + Podman 4.9 등)에서는 아직 실행해 보지 않았다. 아래 "서버 사전 점검"을 먼저 하고, 결과가 다르면 설계 문서 03 의 프로파일 R(rootful)을 쓴다.
 
+## 묶음 만들기 (인터넷이 되는 PC 에서, 폐쇄망에 가져가기 전)
+```
+git clone <저장소 주소> && cd <폴더>/03_개발
+# 기준 데이터 TSV 3개(industries·history·relation)는 저장소에 없다. data/ 에 따로 넣는다.
+podman build -t localhost/pps-web:dev    pps-web      # 처음에는 Maven·기반 이미지를 내려받는다
+podman build -t localhost/pps-proxy:dev  pps-proxy
+podman build -t localhost/pps-lawmcp:dev pps-lawmcp   # npm 에서 korean-law-mcp 를 내려받는다
+bash scripts/export-bundle.sh 0.1.0                   # → dist/pps-bundle-0.1.0/ (이미지 4개 tar + 설치 파일 + 해시)
+```
+- 묶음 폴더를 통째로 폐쇄망 서버로 옮긴 뒤 아래 순서로 설치한다. `scripts/dev-up.sh` 는 개발 PC 용이라 운영 서버에서 쓰지 않는다.
+- 기관특화 검색 서비스(99_PPS_AI)와 벡터 DB 는 이 묶음에 없다. 그쪽 저장소의 배포 절차로 따로 설치하고, 주소를 `pps.env` 의 `PPS_AGENCY_BASE` 에 적는다.
+- AI 모델(답변·글자 인식·임베딩)은 내부 vLLM 등에 따로 올린다. 설치 뒤 관리자 화면의 LLM 설정에서 프로필을 등록한다.
+
 ## 0. 서버 사전 점검 (읽기만)
 ```
 podman --version ; cat /etc/os-release | head -2 ; stat -fc %T /sys/fs/cgroup   # cgroup2fs 이면 v2
@@ -32,6 +45,9 @@ printf %s '<초기-비밀번호>' | podman secret create pps_bootstrap_password 
 openssl rand -hex 32 | tr -d '\r\n' | podman secret create pps_secret_key -
 # 법령 MCP 서버(pps-lawmcp)를 pps-web 만 부를 수 있게 하는 사내 토큰
 openssl rand -hex 32 | tr -d '\r\n' | podman secret create pps_lawmcp_token -
+# 기관특화 검색 서비스와 주고받는 서명 비밀(32자 이상). 검색 서비스 쪽 JWT 비밀과 같은 값이어야 한다.
+# 검색 서비스를 쓰지 않아도 등록은 해 둔다(없으면 pps-web 이 뜨지 않는다).
+openssl rand -hex 32 | tr -d '\r\n' | podman secret create pps_agency_jwt -
 # 법제처 인증값(OC)은 비밀로 넣지 않고, 설치 후 관리자 화면(법제처 연계 설정)에서 입력한다(암호화 저장).
 ```
 
