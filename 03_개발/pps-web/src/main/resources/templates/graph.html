@@ -12,7 +12,7 @@
 
   <!-- ===== 법령 포함구조 ===== -->
   <div th:if="${view=='law'}">
-    <p class="mute">법률을 맨 위에 두고 그 아래에 <strong>시행령 → 시행규칙</strong>이 포함되는 구조입니다. 오른쪽 그림에서 각 법령을 근거로 삼는 업종이 함께 보입니다. 숫자는 근거로 삼는 업종 수입니다.</p>
+    <p class="mute">가운데에 <strong>법률 → 시행령 → 시행규칙</strong>을 위에서 아래로 놓고, 각 법령을 근거로 삼는 업종을 좌우에 이었습니다. 오른쪽 목록에서 다른 법령을 고를 수 있습니다.</p>
     <form class="filters" method="get" th:action="@{/graph}" role="search">
       <input type="hidden" name="view" value="law">
       <div><label for="q">법령명</label><input id="q" name="q" th:value="${q}" maxlength="100" placeholder="예: 건설산업기본법"></div>
@@ -20,7 +20,7 @@
       <div><button type="submit">조회</button></div></form>
     <div class="graph-wrap">
       <div>
-        <div class="chips mb"><span class="chip"><i class="dot d-law"></i> 법령</span><span class="chip"><i class="dot d-ind"></i> 근거 업종</span><span class="chip"><i class="ln ln-contain"></i> 포함</span></div>
+        <div class="chips mb"><span class="chip"><i class="dot d-law"></i> 법률</span><span class="chip"><i class="dot d-law2"></i> 시행령</span><span class="chip"><i class="dot d-law3"></i> 시행규칙</span><span class="chip"><i class="dot d-ind"></i> 근거 업종</span><span class="chip">선 색 = 근거로 삼는 법령</span></div>
         <svg id="gsvg" role="img" aria-label="법령 포함구조" th:attr="data-url=@{${dataUrl}},data-detail=@{/industries/}"></svg>
       </div>
       <aside class="panel" aria-label="법령 목록">

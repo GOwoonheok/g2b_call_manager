@@ -431,3 +431,35 @@ table.card.rv input[type=text],table.card.rv input[type=date],table.card.rv sele
 .filelist li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line, #e5e7eb); }
 .filelist li:last-child { border-bottom: 0; }
 .filelist label { font-weight: 400; margin: 0; }
+
+/* 지식그래프(법령 포함구조·업종 관계) 그리기 */
+#gsvg{touch-action:none;user-select:none}
+#gsvg text{paint-order:stroke;stroke:var(--panel);stroke-width:3px;stroke-linejoin:round}
+#gsvg .g-empty{font-size:14px;fill:var(--mute)}
+#gsvg .g-cite{fill:none;stroke-width:1.4;stroke-opacity:.38;transition:stroke-opacity .12s}
+#gsvg .g-contain{stroke:var(--ink-2);stroke-width:3;stroke-opacity:.8}
+#gsvg .g-arrowhead{fill:var(--ink-2)}#gsvg .g-arrowhead.ok{fill:var(--ok)}
+#gsvg .g-elabel{font-size:11px;fill:var(--mute)}
+#gsvg .g-law{cursor:default}
+#gsvg .g-law rect{stroke:var(--panel);stroke-width:2;filter:drop-shadow(0 2px 4px rgba(16,24,40,.18))}
+#gsvg .g-law text{stroke:none;fill:#fff}
+#gsvg .g-lawname{font-size:14px;font-weight:700}
+#gsvg .g-lawsub{font-size:11px;opacity:.9}
+#gsvg .g-ind{cursor:pointer}
+#gsvg .g-ind text{font-size:12px;pointer-events:auto}
+#gsvg .g-ind .g-code{fill:var(--mute);font-variant-numeric:tabular-nums}
+#gsvg .g-ind:hover text,#gsvg .g-ind:focus text{fill:var(--brand);text-decoration:underline}
+#gsvg .g-ind:focus,#gsvg .g-law:focus{outline:none}
+#gsvg .g-ind:focus circle{stroke:var(--brand);stroke-width:3}
+#gsvg.g-focus .g-cite{stroke-opacity:.07}
+#gsvg.g-focus .g-cite.on{stroke-opacity:.95;stroke-width:2.2}
+#gsvg.g-focus .g-ind:not(.on),#gsvg.g-focus .g-law:not(.on){opacity:.28}
+#gsvg .g-node text{font-size:11px}
+#gsvg .g-node.center text{font-size:13px;font-weight:700}
+#gsvg .g-node .g-lazy{display:none}
+#gsvg .g-node:hover .g-lazy,#gsvg .g-node.on .g-lazy{display:inline}
+#gsvg.g-focus .g-node:not(.on){opacity:.22}
+#gsvg.g-focus line{stroke-opacity:.08}
+#gsvg.g-focus line.on{stroke-opacity:1}
+#gsvg.g-pan{cursor:grabbing}
+.d-law2{background:#0e7490}.d-law3{background:#7c3aed}

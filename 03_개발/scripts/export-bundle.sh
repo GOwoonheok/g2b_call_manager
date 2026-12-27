@@ -21,6 +21,7 @@ podman save -o "$OUT/images/postgres-16.tar"    docker.io/library/postgres:16
 cp "$ROOT"/deploy/quadlet/* "$OUT/quadlet/"
 cp "$ROOT/deploy/pps.env.example" "$OUT/conf/"
 cp "$ROOT/deploy/INSTALL.md" "$ROOT/deploy/INSTALL-통합7443.md" "$OUT/"
+cp "$ROOT"/deploy/설치가이드_*.txt "$OUT/" 2>/dev/null || true   # 단계별 설치 가이드(기대 결과 포함)
 # 통합 입구(7443, 평가공정성 점검과 함께): root 의 systemd 유닛과 전환·되돌리기 스크립트
 cp "$ROOT"/deploy/systemd/*.service "$OUT/systemd/"
 cp "$ROOT"/deploy/scripts/*.sh "$OUT/scripts/"
