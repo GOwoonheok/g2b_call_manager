@@ -1,0 +1,35 @@
+# G2B 업무지원 플랫폼 — 웹 애플리케이션. 호스트 포트를 열지 않는다(pps-proxy 만 부른다).
+[Unit]
+Description=G2B 업무지원 플랫폼 - 웹 애플리케이션
+After=pps-db.service
+Requires=pps-db.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=/srv/pps/conf/pps.env
+TimeoutStartSec=300
+# DB 가 접속을 받을 때까지 기다린다(최대 2분)
+ExecStartPre=/bin/sh -c 'n=0; until /usr/bin/podman exec pps-db pg_isready -U pps_app -d pps >/dev/null 2>&1; do n=$$((n+1)); [ $$n -gt 60 ] && exit 1; sleep 2; done'
+ExecStart=/usr/bin/podman run -d --name pps-web --replace \
+    --pull=never \
+    --restart unless-stopped \
+    --network pps-back --network pps-front --network-alias pps-web \
+    --memory 1g --pids-limit 400 \
+    --read-only --tmpfs /tmp \
+    --cap-drop ALL --security-opt no-new-privileges \
+    --env-file /srv/pps/conf/pps.env \
+    --secret pps_db_password,type=env,target=PPS_DB_PASSWORD \
+    --secret pps_bootstrap_password,type=env,target=PPS_BOOTSTRAP_PASSWORD \
+    --secret pps_secret_key,type=env,target=PPS_SECRET_KEY \
+    --secret pps_lawmcp_token,type=env,target=PPS_LAWMCP_TOKEN \
+    --secret pps_agency_jwt,type=env,target=PPS_AGENCY_JWT_SECRET \
+    -v /srv/pps/import:/srv/pps/import:ro,Z \
+    --health-cmd "curl -fsS http://localhost:8080/pps-industry/actuator/health/liveness || exit 1" \
+    --health-interval 15s --health-start-period 60s \
+    --log-driver journald \
+    localhost/pps-web:${PPS_VERSION}
+ExecStop=/usr/bin/podman stop -t 30 pps-web
+
+[Install]
+WantedBy=multi-user.target

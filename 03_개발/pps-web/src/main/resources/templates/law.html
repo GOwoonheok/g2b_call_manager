@@ -13,7 +13,7 @@
     <form class="row" method="get" th:action="@{/laws/{m}(m=${v.mst})}" role="search">
       <label class="skip" for="q">조문에서 찾기</label><input id="q" name="q" type="text" maxlength="60" th:value="${q}" placeholder="조문에서 찾을 말 (예: 수의계약)">
       <button class="sec" type="submit">조문 찾기</button><a class="btn sec" th:if="${!#strings.isEmpty(q)}" th:href="@{/laws/{m}(m=${v.mst})}">전체 조문</a></form>
-    <a class="btn sec" target="_blank" rel="noopener noreferrer" th:href="'https://www.law.go.kr/LSW/lsInfoP.do?lsiSeq=' + ${v.mst}">법제처에서 보기</a>
+    <a class="btn sec" target="_blank" rel="noopener noreferrer" th:href="${v['law_id'] != null and #strings.startsWith(v['law_id'], 'adm:')} ? 'https://www.law.go.kr/LSW/admRulInfoP.do?admRulSeq=' + ${v.mst} : 'https://www.law.go.kr/LSW/lsInfoP.do?lsiSeq=' + ${v.mst}">법제처에서 보기</a>
     <form method="post" th:action="@{/laws/{m}/load(m=${v.mst})}" sec:authorize="hasAnyRole('MANAGER','ADMIN')"><button class="sec" type="submit" th:disabled="${!ready}">조문 다시 가져오기</button></form>
   </div>
   <div class="lawgrid">

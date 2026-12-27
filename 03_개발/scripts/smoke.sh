@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# 6443 종단 스모크 시험: 로그인·조회·변경 요청·4-eyes·반영·권한. 개발 DB 에 시험 업종(코드 9990)을 만들었다가 삭제한다.
+# 통합 입구(7443) 종단 스모크 시험: 로그인·조회·변경 요청·4-eyes·반영·권한. 개발 DB 에 시험 업종(코드 9990)을 만들었다가 삭제한다.
 set -u
 export MSYS_NO_PATHCONV=1
 ROOT="$(cd "$(dirname "$0")/.." && (pwd -W 2>/dev/null || pwd))"
 PW="$(cat "$ROOT/.dev-secrets/bootstrap_password")"
-B=https://localhost:6443/pps-industry
+B=https://localhost:${PPS_PORT:-7443}/pps-industry
 T="$ROOT/.dev-secrets/smoke.$$"; mkdir -p "$T"; pass=0; fail=0
 printf %s "시험업종(스모크)" > "$T/n1.txt"; printf %s "시험업종(수정)" > "$T/n2.txt"
 printf %s "스모크 시험" > "$T/r1.txt"; printf %s "본인 승인 시험" > "$T/r2.txt"; printf %s "시험 정리" > "$T/r3.txt"
@@ -20,7 +20,7 @@ login(){ curl -sk -c "$T/$1.jar" -o "$T/l.html" "$B/login"; local t; t=$(csrf "$
 form_token(){ get "$1" "$2" >/dev/null; csrf "$T/out.html"; }
 
 echo "== 접속·인증"
-chk "로그인 화면 200(TLS 6443)" "$(curl -sk -o /dev/null -w '%{http_code}' $B/login)" 200
+chk "로그인 화면 200(TLS)" "$(curl -sk -o /dev/null -w '%{http_code}' $B/login)" 200
 chk "비로그인 업종 접근 → 302" "$(curl -sk -o /dev/null -w '%{http_code}' $B/industries)" 302
 chk "actuator 외부 차단 404" "$(curl -sk -o /dev/null -w '%{http_code}' $B/actuator/health)" 404
 chk "잘못된 비밀번호 거부" "$(PW=wrong; login admin2)" 302

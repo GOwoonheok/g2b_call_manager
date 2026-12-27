@@ -15,17 +15,20 @@
     <span class="mute" th:if="${nb['next'] == null}">다음 데이터가 없습니다</span>
   </div>
 
+  <div class="rd-top">
   <section class="panel">
     <div class="row"><h2 th:text="${d.title}"></h2>
       <span class="mute" th:text="'변경 ' + ${d.changed} + '건, 동일 ' + ${d.same} + '건'"></span>
       <a class="btn sec sm" th:href="@{/report/detail/{s}/{i}/excel(s=${d.src},i=${d.id},p=${d.p})}">엑셀 다운로드</a>
       <span class="badge" th:classappend="${d.status=='REGISTERED'} ? 'st-APPLIED' : (${d.status=='DISMISSED'} ? 'st-REJECTED' : (${d.status=='HOLD'} ? 'st-SUBMITTED' : ''))"
             th:text="${d.status=='NEW'} ? '대기' : (${d.status=='HOLD'} ? '보류' : (${d.decisionKind != null} ? ${d.decisionKind} : '처리됨'))"></span></div>
-    <p><strong>법령</strong> <a th:href="@{/laws/{m}(m=${d.mst})}" th:text="${d.lawName}"></a>
-      <span class="mute" th:if="${d.cited != null}" th:text="' · 근거 ' + ${d.cited}"></span><span class="mute" th:if="${d.unitLabel != null}" th:text="' · ' + ${d.unitLabel}"></span></p>
-    <p th:if="${!#strings.isEmpty(d.summary)}"><strong>변경 요약</strong> <span th:text="${d.summary}"></span></p>
-    <p class="quote" th:if="${!#strings.isEmpty(d.evidence)}" th:text="${d.evidence}"></p>
-    <p th:if="${!#strings.isEmpty(d.reason)}"><strong>분석 및 추천 내용</strong> <span th:text="${d.reason}"></span></p>
+    <dl class="kv">
+      <dt>법령</dt><dd><a th:href="@{/laws/{m}(m=${d.mst})}" th:text="${d.lawName}"></a>
+        <span class="mute" th:if="${d.cited != null}" th:text="' · 근거 ' + ${d.cited}"></span><span class="mute" th:if="${d.unitLabel != null}" th:text="' · ' + ${d.unitLabel}"></span></dd>
+      <th:block th:if="${!#strings.isEmpty(d.summary)}"><dt>변경 요약</dt><dd th:text="${d.summary}"></dd></th:block>
+      <th:block th:if="${!#strings.isEmpty(d.evidence)}"><dt>근거 구절</dt><dd><p class="quote" th:text="${d.evidence}"></p></dd></th:block>
+      <th:block th:if="${!#strings.isEmpty(d.reason)}"><dt>분석·추천</dt><dd th:text="${d.reason}"></dd></th:block>
+    </dl>
     <p class="mute" th:if="${d.aiStatus != 'DONE' and d.mode != 'DELETE'}">AI 판단 상태: <span th:text="${d.aiStatus}"></span> <span th:text="${d.aiNote}"></span></p>
     <form th:if="${d.aiOn}" sec:authorize="hasAnyRole('MANAGER','ADMIN')" th:action="@{/report/detail/{s}/{i}/ai(s=${d.src},i=${d.id})}" method="post">
       <input type="hidden" name="p" th:value="${d.p}"><input type="hidden" name="from" th:value="${from}"><input type="hidden" name="to" th:value="${to}">
@@ -35,6 +38,8 @@
       <span class="mute">이 조문의 제안 </span>
       <a class="chip" th:each="x, it : ${d.proposals}" th:classappend="${it.index==d.p} ? 'on' : ''" th:href="@{/report/detail/{s}/{i}(s=${d.src},i=${d.id},p=${it.index},from=${from},to=${to})}" th:text="${x.name}"></a></div>
   </section>
+  <section class="panel" th:if="${d.src == 'cand' and !#strings.isEmpty(d.text)}"><h2>조문 원문</h2><div class="law-text clip" tabindex="0" th:text="${d.text}"></div></section>
+  </div>
 
   <section class="panel" th:if="${!#lists.isEmpty(d.diff)}">
     <h2>관련 조문 (직전 버전과 비교)</h2>
@@ -42,7 +47,7 @@
       <div class="cmp-grid"><div><div class="cmp-h">변경 전</div><p><span th:each="s : ${x.oldSegs}" th:class="${s.k == 'del'} ? 'seg-del' : ''" th:text="${s.t} + ' '"></span></p></div>
         <div><div class="cmp-h">변경 후</div><p><span th:each="s : ${x.newSegs}" th:class="${s.k == 'ins'} ? 'seg-ins' : ''" th:text="${s.t} + ' '"></span></p></div></div></div>
   </section>
-  <section class="panel" th:if="${d.src == 'cand' and !#strings.isEmpty(d.text)}"><h2>조문 원문</h2><div class="law-text" th:text="${d.text}"></div></section>
+
 
   <!-- ===== 항목별 카드 ===== -->
   <form th:action="@{/report/detail/{s}/{i}/accept(s=${d.src},i=${d.id})}" method="post" class="panel" th:if="${d.mode == 'MODIFY' or d.mode == 'NEW'}">
@@ -50,8 +55,8 @@
     <p class="mute" th:text="'변경 항목 ' + ${d.changed} + '건 · 변동 없음 ' + ${d.same} + '건. 수용하면 업종 DB 에 반영되고 변경 내역에 남습니다. AI 추천이 없는 항목은 직접 입력으로 채울 수 있습니다.'"></p>
     <input type="hidden" name="p" th:value="${d.p}"><input type="hidden" name="from" th:value="${from}"><input type="hidden" name="to" th:value="${to}">
     <input type="hidden" name="q" th:value="${q}"><input type="hidden" name="status" th:value="${status}">
-    <div class="tw"><table class="card"><thead><tr><th>항목</th><th>기존 데이터</th><th>변경여부</th><th>추천 데이터</th><th>수용/반려/수정</th></tr></thead><tbody>
-      <tr th:each="r : ${d.card}">
+    <div class="tw" data-nopage><table class="card rv"><thead><tr><th>항목</th><th>기존 데이터</th><th>변경여부</th><th>추천 데이터</th><th>처리</th></tr></thead><tbody>
+      <tr th:each="r : ${d.card}" th:classappend="${r.change=='추가' or r.change=='수정'} ? 'chg' : ''">
         <th scope="row" th:text="${r.label}"></th>
         <td th:text="${#strings.isEmpty(r.old)} ? '-' : ${r.old}"></td>
         <td th:classappend="${r.change=='추가'} ? 'k-add' : (${r.change=='수정'} ? 'k-mod' : 'k-same')" th:text="${r.change}"></td>
@@ -70,7 +75,7 @@
         </td>
         <td th:if="${r.type == 'field'}" th:with="done=${d.status != 'NEW' and d.status != 'HOLD'}, saved=${d.choices[r.key]}">
           <div th:if="${done}"><span th:text="${saved == null ? '-' : (saved['choice']=='apply' ? '추천 적용' : (saved['choice']=='edit' ? '직접 수정: ' + saved['value'] : '기존 유지'))}"></span></div>
-          <div th:unless="${done}">
+          <div th:unless="${done}" class="choice">
             <label th:if="${r.hasKeep}"><input type="radio" th:name="'choice_' + ${r.key}" value="keep" th:checked="${r.choice=='keep'}"> 기존 유지</label>
             <label th:if="${r.hasRec}"><input type="radio" th:name="'choice_' + ${r.key}" value="apply" th:checked="${r.choice=='apply'}"> 추천 적용</label>
             <label><input type="radio" th:name="'choice_' + ${r.key}" value="edit" th:checked="${r.choice=='edit'}"> 직접 입력</label>

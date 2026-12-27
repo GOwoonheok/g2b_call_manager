@@ -6,7 +6,7 @@ export MSYS_NO_PATHCONV=1
 ROOT="$(cd "$(dirname "$0")/.." && (pwd -W 2>/dev/null || pwd))"
 VER="${1:-0.1.0}"
 OUT="$ROOT/dist/pps-bundle-$VER"
-mkdir -p "$OUT/images" "$OUT/quadlet" "$OUT/conf"
+mkdir -p "$OUT/images" "$OUT/quadlet" "$OUT/systemd" "$OUT/scripts" "$OUT/conf"
 
 podman tag localhost/pps-web:dev   localhost/pps-web:$VER
 podman tag localhost/pps-proxy:dev localhost/pps-proxy:$VER
@@ -20,7 +20,12 @@ podman save -o "$OUT/images/postgres-16.tar"    docker.io/library/postgres:16
 
 cp "$ROOT"/deploy/quadlet/* "$OUT/quadlet/"
 cp "$ROOT/deploy/pps.env.example" "$OUT/conf/"
-cp "$ROOT/deploy/INSTALL.md" "$OUT/"
+cp "$ROOT/deploy/INSTALL.md" "$ROOT/deploy/INSTALL-통합7443.md" "$OUT/"
+# 통합 입구(7443, 평가공정성 점검과 함께): root 의 systemd 유닛과 전환·되돌리기 스크립트
+cp "$ROOT"/deploy/systemd/*.service "$OUT/systemd/"
+cp "$ROOT"/deploy/scripts/*.sh "$OUT/scripts/"
+sed -i "s/@VERSION@/$VER/g" "$OUT/conf/pps.env.example"
+sed -i "s/\r$//" "$OUT"/systemd/*.service "$OUT"/scripts/*.sh "$OUT"/conf/pps.env.example "$OUT"/quadlet/*   # 서버는 줄 끝이 LF 여야 한다
 sed -i "s/@VERSION@/$VER/g" "$OUT"/quadlet/*.container
 # 초기 적재 데이터(원본에서 변환한 TSV 3개)는 별도 반입 대상이다. 같은 묶음에 넣되 재배포 금지.
 mkdir -p "$OUT/import" && cp "$ROOT"/data/*.tsv "$OUT/import/" 2>/dev/null || true

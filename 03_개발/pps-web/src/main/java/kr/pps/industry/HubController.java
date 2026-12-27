@@ -24,6 +24,10 @@ public class HubController {
     static final java.util.Set<String> CONSULT = java.util.Set.of("AGENT", "AGENCY_ADMIN", "REVIEWER", "ADMIN");
     static final java.util.Set<String> DOCS = java.util.Set.of("AGENCY_ADMIN", "ADMIN");
 
+    /** 평가공정성 점검(별도 서비스). 사이드바는 그대로 두고 본문 칸에 그 서비스의 화면을 같은 출처 프레임으로 보인다(프록시가 /app.html 등을 그 서비스로 보낸다). */
+    @GetMapping("/fair")
+    public String fair() { return "fair"; }
+
     @GetMapping("/hub/{key}")
     String page(@PathVariable String key, Model m) {
         if (!PAGES.containsKey(key)) return "redirect:/";

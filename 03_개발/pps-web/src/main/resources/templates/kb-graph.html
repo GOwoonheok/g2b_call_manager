@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: pagehead('지식그래프')}"></head>
+<body>
+<aside th:replace="~{layout :: topnav('kb')}"></aside>
+<main id="main">
+  <h1>지식그래프</h1>
+  <p class="mute">등록한 자료의 문단에서 <strong>대상</strong>(제도·조문·기준값 등)과 <strong>관계</strong>를 뽑아 쌓고, 상담 질문 때 관계를 따라 근거를 찾습니다.
+    모든 관계는 출처 문단의 원문 구절을 가지며, 원문에 없는 것은 넣지 않습니다.</p>
+  <div class="notice" th:unless="${configured}">기관특화 검색 서비스가 연결되지 않았습니다. 자료를 읽을 수 없어 그래프를 만들지 못합니다.</div>
+  <div class="notice" th:unless="${aiOn}">AI 엔진이 꺼져 있어 관계를 뽑지 못합니다. 켜지면 대기열부터 이어서 만듭니다.</div>
+  <div th:replace="~{layout :: flash}"></div>
+
+  <section class="panel">
+    <h2>현황</h2>
+    <dl class="kv">
+      <dt>대상(노드)</dt><dd th:text="${st['nodes']} + '개'"></dd>
+      <dt>반영된 관계</dt><dd><span th:text="${st['approved']} + '건'"></span>
+        <span class="hint" th:each="r : ${st['byRel']}" th:text="' · ' + ${r['rel']} + ' ' + ${r['n']}"></span></dd>
+      <dt>검토 대기</dt><dd th:text="${st['pending']} + '건 (반려 ' + ${st['rejected']} + '건)'"></dd>
+      <dt>자료</dt><dd th:text="${st['docs_done']} + ' / ' + ${st['docs']} + '건 완료' + (${st['working']} ? ' · 지금 만드는 중 (' + ${model} + ')' : '')"></dd>
+    </dl>
+    <p class="hint" th:if="${st['working']}" id="auto-reload" data-sec="15">만드는 중이라 15초마다 새로 고칩니다.</p>
+    <script th:if="${st['working']}" th:src="@{/js/kb-upload.js}" defer></script>
+  </section>
+
+  <section class="panel" sec:authorize="hasAnyRole('AGENCY_ADMIN','ADMIN')">
+    <h2>설정</h2>
+    <form method="post" th:action="@{/kb/graph/setting}">
+      <p><label><input type="checkbox" name="auto" value="true" th:checked="${set['auto']}"> 자료를 등록·교체하면 자동으로 그래프를 만든다 (5분마다 확인)</label></p>
+      <p><label><input type="checkbox" name="nightOnly" value="true" th:checked="${set['night_only']}"> AI 추출은 밤(22시~06시)에만 돌린다 — 낮에 상담 답변이 느려지지 않게</label></p>
+      <p><label><input type="checkbox" name="useInQa" value="true" th:checked="${set['use_in_qa']}"> 상담 답변의 근거로 쓴다</label></p>
+      <div class="row"><button type="submit">저장</button></div>
+    </form>
+    <form method="post" th:action="@{/kb/graph/sync}" class="mt"><button class="sec" type="submit">지금 자료 목록과 맞추기</button>
+      <span class="hint">새 자료·새 판을 대기열에 올리고, 지워진 자료의 관계를 뺍니다.</span></form>
+  </section>
+
+  <section class="panel">
+    <h2>자료별 만들기</h2>
+    <div class="tw"><table><caption class="skip">자료별 지식그래프 만들기 현황</caption>
+      <thead><tr><th>자료</th><th class="c-st">상태</th><th>진행</th><th>반영</th><th>검토 대기</th><th sec:authorize="hasAnyRole('AGENCY_ADMIN','ADMIN')">처리</th></tr></thead><tbody>
+      <tr th:each="d : ${docs}">
+        <td><a th:href="@{/kb/docs/{i}(i=${d['doc_id']})}" th:text="${d['title']}"></a>
+          <span class="sub" th:text="(${d['internal']} ? '내부 전용' : '공개') + (${d['active']} ? '' : ' · 검색 제외') + (${d['message'] != null} ? ' · ' + ${d['message']} : '')"></span></td>
+        <td><span class="badge" th:classappend="${d['state']=='DONE'} ? 'st-APPLIED' : (${d['state']=='FAILED'} ? 'st-REJECTED' : 'st-SUBMITTED')"
+                  th:text="${d['state']=='DONE'} ? '완료' : (${d['state']=='FAILED'} ? '실패' : (${d['state']=='RUNNING'} ? '만드는 중' : (${d['state']=='QUEUED'} ? '대기' : '멈춤')))"></span></td>
+        <td class="nw" th:text="${d['chunks_done']} + ' / ' + ${d['chunks_total']} + ' 문단'"></td>
+        <td class="nw" th:text="${d['approved']}"></td>
+        <td class="nw"><a th:if="${d['pending'] > 0}" th:href="@{/kb/graph(doc=${d['doc_id']})}" th:text="${d['pending']} + '건 보기'"></a><span th:unless="${d['pending'] > 0}">0</span></td>
+        <td class="nw" sec:authorize="hasAnyRole('AGENCY_ADMIN','ADMIN')">
+          <form method="post" th:action="@{/kb/graph/docs/{i}(i=${d['doc_id']})}" class="inline">
+            <button class="sec sm" type="submit" name="act" value="stop" th:if="${d['state']=='RUNNING' or d['state']=='QUEUED'}">멈춤</button>
+            <button class="sec sm" type="submit" name="act" value="rebuild" th:unless="${d['state']=='RUNNING'}">다시 만들기</button>
+          </form></td></tr>
+      <tr th:if="${#lists.isEmpty(docs)}"><td colspan="6" class="mute">아직 그래프로 만든 자료가 없습니다. 자료를 등록하면 5분 안에 대기열에 올라갑니다.</td></tr>
+    </tbody></table></div>
+  </section>
+
+  <section class="panel">
+    <h2 th:text="${doc != null} ? '검토 대기 — ' + ${doc['title']} : '검토 대기'">검토 대기</h2>
+    <p class="mute">원문 구절은 문단에 있지만, 대상 이름이 그 문단에 없거나 내용이 구절과 덜 맞아 사람이 봐야 하는 관계입니다. 승인한 것만 상담에 쓰입니다.
+      <a th:if="${doc != null}" th:href="@{/kb/graph}">전체 보기</a></p>
+    <form method="post" th:if="${doc != null and !#lists.isEmpty(pending)}" th:action="@{/kb/graph/docs/{i}(i=${doc['doc_id']})}" class="row mb" sec:authorize="hasAnyRole('AGENCY_ADMIN','ADMIN')">
+      <button class="sec sm" type="submit" name="act" value="approve">이 자료의 대기 모두 승인</button>
+      <button class="sec sm" type="submit" name="act" value="reject">모두 반려</button></form>
+    <div class="tw"><table><caption class="skip">검토 대기 관계</caption>
+      <thead><tr><th>대상</th><th class="c-st">관계</th><th>내용</th><th>원문 구절</th><th>출처</th><th sec:authorize="hasAnyRole('AGENCY_ADMIN','ADMIN')">검토</th></tr></thead><tbody>
+      <tr th:each="e : ${pending}">
+        <td th:text="${e['sname']}"></td><td><span class="badge st-INFO" th:text="${e['rel']}"></span></td><td th:text="${e['dname']}"></td>
+        <td class="mute" th:text="${e['quote']}"></td>
+        <td><a th:href="@{/consult/view/{i}(i=${e['doc_id']},version=${e['version']},chunk=${e['chunk_no']})} + '#hit'" target="_blank" rel="noopener"
+               th:text="${e['title']} + (${e['page'] != null} ? ' ' + ${e['page']} + '쪽' : '')"></a></td>
+        <td class="nw" sec:authorize="hasAnyRole('AGENCY_ADMIN','ADMIN')">
+          <form method="post" th:action="@{/kb/graph/edges/{i}(i=${e['id']})}" class="inline">
+            <input type="hidden" name="doc" th:if="${doc != null}" th:value="${doc['doc_id']}">
+            <button class="sm" type="submit" name="act" value="approve">승인</button>
+            <button class="sec sm" type="submit" name="act" value="reject">반려</button></form></td></tr>
+      <tr th:if="${#lists.isEmpty(pending)}"><td colspan="6" class="mute">검토할 관계가 없습니다.</td></tr>
+    </tbody></table></div>
+    <p class="hint" th:if="${#lists.size(pending) >= 50}">한 번에 50건까지 보여 줍니다. 처리하면 다음 건이 나옵니다.</p>
+  </section>
+
+  <section class="panel">
+    <h2>대상 찾기</h2>
+    <form method="get" th:action="@{/kb/graph}" class="row">
+      <label class="skip" for="kq">대상 이름</label><input id="kq" name="q" type="search" th:value="${q}" placeholder="예: 수의계약, 적격심사, 제26조">
+      <button type="submit">찾기</button></form>
+    <div class="tw mt" th:if="${found != null}"><table><caption class="skip">찾은 관계</caption>
+      <thead><tr><th>대상</th><th class="c-st">관계</th><th>내용</th><th>원문 구절</th><th>출처</th><th class="c-st">상태</th><th sec:authorize="hasAnyRole('AGENCY_ADMIN','ADMIN')">처리</th></tr></thead><tbody>
+      <tr th:each="e : ${found}">
+        <td th:text="${e['sname']}"></td><td><span class="badge st-INFO" th:text="${e['rel']}"></span></td><td th:text="${e['dname'] != null} ? ${e['dname']} : '(이 조문이 나오는 문단)'"></td>
+        <td class="mute" th:text="${e['quote']}"></td>
+        <td><a th:href="@{/consult/view/{i}(i=${e['doc_id']},version=${e['version']},chunk=${e['chunk_no']})} + '#hit'" target="_blank" rel="noopener"
+               th:text="${e['title']} + (${e['page'] != null} ? ' ' + ${e['page']} + '쪽' : '')"></a></td>
+        <td><span class="badge" th:classappend="${e['status']=='APPROVED'} ? 'st-APPLIED' : 'st-SUBMITTED'" th:text="${e['status']=='APPROVED'} ? (${e['origin']=='RULE'} ? '반영(규칙)' : '반영') : '검토 대기'"></span></td>
+        <td class="nw" sec:authorize="hasAnyRole('AGENCY_ADMIN','ADMIN')">
+          <form method="post" th:action="@{/kb/graph/edges/{i}(i=${e['id']})}" class="inline"><input type="hidden" name="q" th:value="${q}">
+            <button class="sm" type="submit" name="act" value="approve" th:if="${e['status']=='PENDING'}">승인</button>
+            <button class="sec sm" type="submit" name="act" value="reject">빼기</button></form></td></tr>
+      <tr th:if="${#lists.isEmpty(found)}"><td colspan="7" class="mute">찾은 것이 없습니다.</td></tr>
+    </tbody></table></div>
+  </section>
+</main></body></html>

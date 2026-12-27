@@ -50,10 +50,35 @@
       var why = issues && issues[idx];
       if (why) { node.classList.add('unverified'); node.title = why; node.appendChild(el('span', 'unv-note', ' ⚠ ' + why)); }
     }
-    src.replace(/\r/g, '').split('\n').forEach(function (line) {
+    var lines = src.replace(/\r/g, '').split('\n'), tbody = null;
+    var SEP = /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/;
+    function cells(t) { return t.replace(/^\|/, '').replace(/\|$/, '').split('|').map(function (c) { return c.trim(); }); }
+    function nextLine(i) { for (var k = i + 1; k < lines.length; k++) if (lines[k].trim()) return lines[k].trim(); return ''; }
+    lines.forEach(function (line, li) {
       var t = line.trim(), m;
-      if (!t) { list = null; return; }
+      if (!t) { list = null; tbody = null; return; }
       idx++;
+      // 표(| 칸 | 칸 |): 머리 행 · 구분선 · 자료 행. 줄 번호(idx)는 서버의 대조와 같게 빈 줄만 빼고 센다.
+      if (t.charAt(0) === '|') {
+        list = null;
+        if (SEP.test(t)) return;
+        var head = SEP.test(nextLine(li));
+        if (!tbody || head) {
+          var wrap = el('div', 'chat-tw'), table = el('table', 'chat-table');
+          if (head) {
+            var hr = el('tr'); cells(t).forEach(function (c) { var th = el('th'); th.scope = 'col'; inline(th, c, turn); hr.appendChild(th); });
+            var thead = el('thead'); thead.appendChild(hr); table.appendChild(thead);
+          }
+          tbody = el('tbody'); table.appendChild(tbody); wrap.appendChild(table); target.appendChild(wrap);
+          if (head) return;
+        }
+        var tr = el('tr'), last = null;
+        cells(t).forEach(function (c) { last = el('td'); inline(last, c, turn); tr.appendChild(last); });
+        var why = issues && issues[idx];
+        if (why && last) { tr.classList.add('unverified'); tr.title = why; last.appendChild(el('span', 'unv-note', ' ⚠ ' + why)); }
+        tbody.appendChild(tr); return;
+      }
+      tbody = null;
       if ((m = /^#{1,4}\s+(.*)$/.exec(t))) { list = null; var h = el('h3'); inline(h, m[1], turn); flag(h); target.appendChild(h); return; }
       if ((m = /^[-*•]\s+(.*)$/.exec(t)) || (m = /^\d+[.)]\s+(.*)$/.exec(t))) {
         var k = /^\d/.test(t) ? 'ol' : 'ul';
@@ -70,11 +95,11 @@
     Array.prototype.forEach.call(log.querySelectorAll('.bubble.ai'), function (b) { b.classList.toggle('on', b === turn.bubble); });
     evList.textContent = '';
     var lv = turn.level === 'strict' ? '70% 이상' : (turn.level === 'normal' ? '50% 이상' : '기준 없음');
-    var cnt = { DOC: 0, IND: 0, LAW: 0 };
+    var cnt = { DOC: 0, IND: 0, LAW: 0, KG: 0 };
     turn.cards.forEach(function (c) { cnt[c.type] = (cnt[c.type] || 0) + 1; });
     evMeta.textContent = '근거 ' + turn.cards.length + '건';
     pipe.textContent = '기관 자료: 후보 50건(뜻+낱말) → 리랭킹 → 관련도 ' + lv + ' → 상위 ' + (turn.topK || 8) + '건 중 ' + cnt.DOC + '건'
-      + (turn.law ? ' · 업종 DB ' + cnt.IND + '건 · 법령 ' + cnt.LAW + '건' : ' · 법령 연계 끔');
+      + (cnt.KG ? ' · 지식그래프 ' + cnt.KG + '건' : '') + (turn.law ? ' · 업종 DB ' + cnt.IND + '건 · 법령 ' + cnt.LAW + '건' : ' · 법령 연계 끔');
     filterBar.hidden = !turn.cards.length;
     Array.prototype.forEach.call(filterBar.querySelectorAll('button'), function (b) { b.classList.toggle('on', (b.getAttribute('data-f') || '') === (turn.filter || '')); });
     if (!turn.cards.length) { evList.appendChild(el('p', 'mute', '기준을 넘는 근거가 없습니다. 근거 기준을 넓히거나 다른 표현으로 물어 보세요.')); return; }
@@ -89,12 +114,14 @@
       card.appendChild(head);
       var tags = el('div', 'ev-tags');
       if (used) tags.appendChild(el('span', 'badge st-APPLIED', '답변에 쓴 근거'));
-      tags.appendChild(el('span', 'badge st-INFO', c.type === 'IND' ? '업종 DB' : (c.type === 'LAW' ? '법령' : '기관 자료')));
+      tags.appendChild(el('span', 'badge st-INFO', c.type === 'IND' ? '업종 DB' : (c.type === 'LAW' ? '법령' : (c.type === 'KG' ? '지식그래프' : '기관 자료'))));
       var g = c.grade === 'high' ? 'st-APPLIED' : (c.grade === 'mid' ? 'st-SUBMITTED' : 'st-REJECTED');
       if (c.type === 'DOC') {
         tags.appendChild(el('span', 'badge ' + g, '리랭크 관련도 ' + c.pct + '%'));
         if (c.vpct != null) tags.appendChild(el('span', 'hint', '뜻 유사도 ' + c.vpct + '%'));
-      } else if (c.type === 'IND') tags.appendChild(el('span', 'badge ' + g, '뜻 유사도 ' + c.pct + '%'));
+        if (c.kg) tags.appendChild(el('span', 'badge st-INFO', '지식그래프에도 있음'));
+      } else if (c.type === 'KG') tags.appendChild(el('span', 'badge st-APPLIED', '관계 ' + (c.facts || 1) + '건 · 원문 확인됨'));
+      else if (c.type === 'IND') tags.appendChild(el('span', 'badge ' + g, '뜻 유사도 ' + c.pct + '%'));
       else if (c.noText) tags.appendChild(el('span', 'badge st-REJECTED', '본문 미보관 · AI 미사용'));
       else tags.appendChild(el('span', 'badge st-APPLIED', '조문 일치'));
       if (c.garbled >= 30) tags.appendChild(el('span', 'badge st-REJECTED', '글자 깨짐 ' + c.garbled + '% · AI 미사용'));

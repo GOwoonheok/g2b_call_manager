@@ -25,9 +25,11 @@ public class ConsultController {
             당신은 조달청 상담사를 돕는 보조자입니다. 입력의 evidence 만 근거로 question 에 답합니다. evidence 의 type 은 기관 자료(내규·지침·매뉴얼), 업종 DB(업종의 근거법령), 법령 조문(법령 본문)입니다.
             법령 조문·업종 DB 근거가 질문과 관련 있으면 법적 근거로 함께 인용합니다. evidence 에서 확인되지 않는 내용은 추측하지 말고 "근거에서 확인되지 않습니다"라고 씁니다.
             evidence 는 검색이 관련도 높은 순으로 고른 것이고 score(0~1)는 질문과의 관련도입니다. 관련도가 높은 근거를 먼저 씁니다.
-            규칙: 1) evidence 에 없는 사실·숫자·절차는 쓰지 않습니다. 2) 근거가 부족하면 answer 에 무엇을 더 확인해야 하는지 적고 confidence 를 low 로 합니다.
+            규칙: 1) evidence 에 없는 사실·숫자·절차는 쓰지 않습니다. 항목은 evidence 의 문장과 용어를 되도록 그대로 살려 씁니다(뜻을 바꿔 풀어 쓰지 않습니다). 2) 근거가 부족하면 answer 에 무엇을 더 확인해야 하는지 적고 confidence 를 low 로 합니다.
             3) answer 는 핵심만 담은 마크다운입니다. 첫 줄은 결론 한 문장을 **굵게** 쓰고, 한 줄 띄운 뒤 "- " 로 시작하는 항목 2~5개로 요점(기준·금액·절차·예외)을 씁니다. 항목은 한 문장으로 짧게, 중요한 숫자·용어는 **굵게** 합니다. 인사말·맺음말·반복은 쓰지 않습니다.
-            4) 각 항목 끝에 근거 번호를 [1], [2] 처럼 붙입니다. 5) 개인정보·연락처는 쓰지 않습니다. 존댓말을 씁니다.
+            4) 각 항목 끝에 근거 번호를 [1], [2] 처럼 붙입니다. 근거가 여러 개면 [1][5] 처럼 하나씩 따로 적습니다([1, 5] 로 묶지 않습니다).
+            표: 질문이 비교·구분별 정리·표를 요구하거나, 답이 두 가지 이상 대상을 같은 기준(금액·점수·기간·요건·절차 단계 등)으로 견주는 내용이면 3)의 항목 대신 마크다운 표로 씁니다(결론 한 문장 → 빈 줄 → 표). 표는 머리 행, 구분선(|---|---|), 자료 행 순서로 쓰고 칸은 3~4개 이내, 각 자료 행의 마지막 칸은 "근거" 칸으로 두어 근거 번호를 [1] 처럼 적습니다. 근거에 없는 대상은 표에 넣지 말고 표 아래에 한 줄로 "근거에서 확인되지 않습니다"라고 씁니다. 그런 내용이 아니면 표를 쓰지 않습니다.
+            5) 개인정보·연락처는 쓰지 않습니다. 존댓말을 씁니다.
             6) 질문과 관계없는 evidence 는 쓰지 않고 used 에도 넣지 않습니다. 근거들이 서로 다르게 말하면 그 사실을 needs_check 에 적습니다.
             출력은 JSON 한 개: {"answer":"...","used":[1,2],"confidence":"high|medium|low","needs_check":"..."}""";
 
@@ -35,9 +37,10 @@ public class ConsultController {
 
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final EmbedService embed;
+    private final KgService kg;
 
-    public ConsultController(AgencyClient agency, AuditService audit, LlmClient llm, PageRenderer pages, org.springframework.jdbc.core.JdbcTemplate jdbc, EmbedService embed) {
-        this.agency = agency; this.audit = audit; this.llm = llm; this.pages = pages; this.jdbc = jdbc; this.embed = embed;
+    public ConsultController(AgencyClient agency, AuditService audit, LlmClient llm, PageRenderer pages, org.springframework.jdbc.core.JdbcTemplate jdbc, EmbedService embed, KgService kg) {
+        this.agency = agency; this.audit = audit; this.llm = llm; this.pages = pages; this.jdbc = jdbc; this.embed = embed; this.kg = kg;
     }
 
     /** 원본 PDF 의 한 쪽을 그림으로 돌려준다(근거 보기 화면의 img). */
@@ -152,6 +155,11 @@ public class ConsultController {
                 cards.add(card);
             }
             int docs = cards.size();
+            // 지식그래프: 질문에 나온 제도·조문에 이어진 관계(기준값·예외·절차 등)의 출처 문단을 근거에 더한다. 실패해도 검색 결과는 그대로 쓴다.
+            int kgN = 0;
+            try { for (Map<String, Object> kc : kg.cards(q, kd, internal, cards)) { kc.put("no", ++no); cards.add(kc); kgN++; } }
+            catch (RuntimeException e) { /* 그래프 없이 진행 */ }
+            out.put("kg", kgN);
             if (law) linked(auth, q, cards);
             out.put("docs", docs); out.put("garbled", garbled); out.put("topK", topK); out.put("embedOn", embed.enabled());
             String sid = java.util.UUID.randomUUID().toString();
@@ -201,7 +209,7 @@ public class ConsultController {
         Set<String> seen = new HashSet<>();
         int withText = 0, total = 0;
         for (LawMatchService.Ref ref : LawMatchService.parseRefs(refText.toString())) {
-            String name = ref.lawName().strip(), label = ref.label() == null ? "" : ref.label().strip();
+            String name = KgService.tidyLaw(ref.lawName()), label = ref.label() == null ? "" : ref.label().strip();
             if (name.isEmpty() || !seen.add(name.replace(" ", "") + "|" + label) || ++total > 6) continue;
             List<Map<String, Object>> u = label.isEmpty() ? List.of() : jdbc.queryForList("""
                     select u.text, u.title, v.mst, v.name, v.effective_date from law_unit u join law_version v using(mst)
@@ -228,17 +236,29 @@ public class ConsultController {
      * 답변을 근거와 대조한다(환각 점검). 줄마다 ① 근거 번호가 있는지 ② 번호가 실제로 준 근거인지 ③ 줄에 나온 숫자가 그 근거 본문에 있는지 본다.
      * 통과하지 못한 줄은 화면에 표시해 담당자가 확인하게 한다. 답변을 고치지는 않는다.
      */
+    /** 마크다운 표의 구분선(|---|---|). */
+    static final java.util.regex.Pattern TABLE_SEP = java.util.regex.Pattern.compile("^\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?$");
+
     static Map<String, Object> verify(String answer, Map<Integer, String> sent) {
         List<Map<String, Object>> issues = new ArrayList<>();
         java.util.regex.Pattern cite = java.util.regex.Pattern.compile("\\[(\\d{1,2})\\]"), num = java.util.regex.Pattern.compile("\\d[\\d,.]*\\d|\\d");
         int idx = -1, checked = 0, supported = 0;
         String all = String.join("\n", sent.values()).replace(" ", "");
-        List<int[]> head = new ArrayList<>();
-        for (String line : answer.replace("\r", "").split("\n")) {
-            String t = line.strip();
+        List<Object[]> head = new ArrayList<>();
+        String[] lines = answer.replace("\r", "").split("\n");
+        for (int li = 0; li < lines.length; li++) {
+            String t = lines[li].strip();
             if (t.isEmpty()) continue;
             idx++;
-            boolean item = t.matches("^([-*•]|\\d+[.)])\\s+.*");
+            // 표: 구분선과 머리 행(바로 다음 줄이 구분선)은 대조하지 않고, 자료 행은 항목처럼 근거 번호를 요구한다.
+            boolean row = t.startsWith("|");
+            if (row) {
+                if (TABLE_SEP.matcher(t).matches()) continue;
+                String nx = "";
+                for (int k = li + 1; k < lines.length; k++) if (!lines[k].isBlank()) { nx = lines[k].strip(); break; }
+                if (TABLE_SEP.matcher(nx).matches()) continue;
+            }
+            boolean item = row || t.matches("^([-*•]|\\d+[.)])\\s+.*");
             StringBuilder ev = new StringBuilder();
             List<Integer> bad = new ArrayList<>();
             int cites = 0;
@@ -256,8 +276,13 @@ public class ConsultController {
                 if (!scope.contains(ln) || (!lb.isEmpty() && !scope.contains(lb))) { why = "법령 " + ln + " " + lb + " 이(가) 근거에 없습니다"; break; }
             }
             if (why != null) { issues.add(Map.of("line", idx, "why", why)); continue; }
-            if (!item && cites == 0) { head.add(new int[]{idx}); continue; }   // 번호 없는 결론 줄: 뒤 항목이 뒷받침하는지 끝에서 본다
-            if (cites == 0) why = "근거 번호가 없습니다";
+            if (!item && cites == 0) { head.add(new Object[]{idx, plain}); continue; }   // 번호 없는 결론 줄: 뒤 항목이 뒷받침하는지 끝에서 본다
+            if (cites == 0) {
+                // 근거 번호를 빼먹은 항목: 준 근거 가운데 이 내용이 실제로 들어 있는 것을 찾아 그 근거와 맞춰 본다.
+                Integer found = locate(plain, sent, num);
+                if (found != null) { issues.add(Map.of("line", idx, "why", "근거 번호가 없어 근거 [" + found + "] 과 맞춰 보았습니다", "soft", true)); supported++; continue; }
+                why = "근거 번호가 없습니다";
+            }
             else if (!bad.isEmpty()) why = "주지 않은 근거 번호 " + bad + " 를 가리킵니다";
             else {
                 String hay = ev.toString().replace(",", "").replace(" ", "");
@@ -269,9 +294,9 @@ public class ConsultController {
                     // 내용 대조: 줄의 글자 쌍이 가리킨 근거 본문에 얼마나 들어 있는지 본다. 낮으면 다른 근거에 있는지 찾아 알려 준다.
                     String body = cite.matcher(plain).replaceAll("");
                     double cov = cover(body, ev.toString());
-                    if (cov < 0.55) {
+                    if (cov < MIN_COVER) {
                         Integer other = null;
-                        for (Map.Entry<Integer, String> se : sent.entrySet()) if (cover(body, se.getValue()) >= 0.55) { other = se.getKey(); break; }
+                        for (Map.Entry<Integer, String> se : sent.entrySet()) if (cover(body, se.getValue()) >= MIN_COVER) { other = se.getKey(); break; }
                         if (other != null) { issues.add(Map.of("line", idx, "why", "이 내용은 근거 [" + other + "] 에 있습니다(번호가 다름)", "soft", true)); supported++; continue; }
                         why = "가리킨 근거 본문에서 이 내용을 확인하지 못했습니다(일치 " + Math.round(cov * 100) + "%)";
                     }
@@ -279,7 +304,12 @@ public class ConsultController {
             }
             if (why != null) issues.add(Map.of("line", idx, "why", why)); else supported++;
         }
-        if (supported == 0) for (int[] hd : head) issues.add(Map.of("line", hd[0], "why", "뒷받침하는 근거 항목이 없습니다"));
+        // 항목이 하나도 통과하지 못했으면(짧게 문장으로만 답한 경우 등) 번호 없는 문장도 근거에서 찾아 본다.
+        if (supported == 0) for (Object[] hd : head) {
+            Integer found = locate((String) hd[1], sent, num);
+            if (found != null) { issues.add(Map.of("line", hd[0], "why", "근거 번호가 없어 근거 [" + found + "] 과 맞춰 보았습니다", "soft", true)); supported++; }
+            else issues.add(Map.of("line", hd[0], "why", "뒷받침하는 근거 항목이 없습니다"));
+        }
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("checked", checked); v.put("supported", supported); v.put("issues", issues);
         v.put("hard", issues.stream().filter(i -> !Boolean.TRUE.equals(i.get("soft"))).count());
@@ -306,6 +336,52 @@ public class ConsultController {
     public static String clean(String t) { return GLYPH.matcher(t).replaceAll("□").replaceAll("□{2,}", "□").replaceAll("[ \\t]{2,}", " "); }
 
     /** a 의 글자 쌍(2글자) 가운데 b 에 들어 있는 비율(0~1). 띄어쓰기·문장부호는 빼고 본다. */
+    /** 모델이 근거 번호를 [1, 5] 처럼 묶어 적으면 [1][5] 로 푼다(gemma4 가 이렇게 적는다). 대조와 화면의 번호 단추는 [n] 하나씩만 읽는다. */
+    static String splitCites(String s) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\[(\\d{1,2}(?:\\s*[,，·]\\s*\\d{1,2})+)\\]").matcher(s);
+        StringBuilder sb = new StringBuilder();
+        while (m.find()) {
+            StringBuilder r = new StringBuilder();
+            for (String n : m.group(1).split("\\s*[,，·]\\s*")) r.append('[').append(n.strip()).append(']');
+            m.appendReplacement(sb, r.toString());
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    /** 줄의 글자 쌍이 근거 본문에 이만큼(0~1) 들어 있어야 그 근거로 뒷받침된다고 본다. 숫자·법령 조문은 따로 정확히 대조한다. */
+    static final double MIN_COVER = 0.5;
+    /** 모델이 "근거에 답이 없다"고 쓴 표현. */
+    static final java.util.regex.Pattern ABSENT = java.util.regex.Pattern.compile("확인되지 않|명시되어 있지 않|나와 있지 않|포함되어 있지 않|찾을 수 없");
+
+    /** 근거 번호가 없는 줄의 내용이 들어 있는 근거를 찾는다(글자 쌍 60% 이상 + 줄의 숫자가 모두 그 근거에 있음). 없으면 null. */
+    static Integer locate(String body, Map<Integer, String> sent, java.util.regex.Pattern num) {
+        if (ABSENT.matcher(body).find() || body.replaceAll("[\\s\\p{Punct}]", "").length() < 8) return null;
+        Integer best = null; double bc = 0;
+        for (Map.Entry<Integer, String> se : sent.entrySet()) { double c = cover(body, se.getValue()); if (c > bc) { bc = c; best = se.getKey(); } }
+        if (best == null || bc < 0.6) return null;
+        String hay = sent.get(best).replace(",", "").replace(" ", "");
+        java.util.regex.Matcher nm = num.matcher(body);
+        while (nm.find()) if (!hay.contains(nm.group().replace(",", ""))) return null;
+        return best;
+    }
+
+    /** 대조를 통과하지 못한 까닭을 종류별로 센 한 줄(내용은 담지 않는다). */
+    static String whySummary(Map<String, Object> vr) {
+        Map<String, Integer> c = new LinkedHashMap<>();
+        @SuppressWarnings("unchecked") List<Map<String, Object>> is = (List<Map<String, Object>>) vr.get("issues");
+        for (Map<String, Object> i : is) {
+            if (Boolean.TRUE.equals(i.get("soft"))) continue;
+            String w = String.valueOf(i.get("why"));
+            String k = w.startsWith("근거 번호가 없") ? "근거 번호 없음" : w.startsWith("숫자") ? "근거에 없는 숫자" : w.startsWith("법령") ? "근거에 없는 법령·조문"
+                    : w.startsWith("주지 않은") ? "없는 근거 번호" : w.startsWith("뒷받침하는") ? "근거와 맞는 문장 없음" : "근거 본문과 내용이 다름";
+            c.merge(k, 1, Integer::sum);
+        }
+        List<String> parts = new ArrayList<>();
+        c.forEach((k, v) -> parts.add(k + " " + v + "줄"));
+        return parts.isEmpty() ? "확인된 줄 없음" : String.join(" · ", parts);
+    }
+
     static double cover(String a, String b) {
         String x = a.replaceAll("[\\s\\p{Punct}·ㆍ“”‘’]", ""), y = b.replaceAll("[\\s\\p{Punct}·ㆍ“”‘’]", "");
         if (x.length() < 2) return 1;
@@ -336,7 +412,7 @@ public class ConsultController {
                 sent.put(n, c.get("title") + "\n" + c.get("text"));      // 대조할 때는 제목(법령명·조문)도 근거로 본다
                 var o = ev.addObject();
                 o.put("no", n); o.put("title", String.valueOf(c.get("title")));
-                o.put("type", "DOC".equals(c.get("type")) ? "기관 자료" : "IND".equals(c.get("type")) ? "업종 DB" : "법령 조문");
+                o.put("type", "DOC".equals(c.get("type")) ? "기관 자료" : "IND".equals(c.get("type")) ? "업종 DB" : "KG".equals(c.get("type")) ? "지식그래프(기관 자료에서 뽑은 사실과 그 원문)" : "법령 조문");
                 if (c.get("score") instanceof Number sc) o.put("score", sc.doubleValue());
                 String t = String.valueOf(c.get("text"));
                 o.put("text", t.length() > 900 ? t.substring(0, 900) : t);
@@ -344,7 +420,7 @@ public class ConsultController {
             if (sent.isEmpty()) { out.put("error", "AI 에 줄 만큼 관련도가 높은 근거(50% 이상)가 없어 답변을 만들지 않았습니다. 근거 없이 답을 지어내지 않습니다."); return out; }
             LlmClient.Result res = llm.chatJson(auth.getName(), "consult", DRAFT_GUIDE, json.writeValueAsString(in));
             var o = json.readTree(res.text());
-            String ans = o.path("answer").asText("").strip();
+            String ans = splitCites(o.path("answer").asText("").strip());
             if (ans.isEmpty()) { out.put("error", "AI 가 답변을 만들지 못했습니다. 오른쪽 근거를 보고 직접 답하세요."); return out; }
             out.put("answer", ans.length() > 4000 ? ans.substring(0, 4000) : ans);
             String conf = o.path("confidence").asText("low");
@@ -360,8 +436,16 @@ public class ConsultController {
             // 근거 번호가 하나도 맞지 않는 답변은 근거로 뒷받침되지 않은 것이므로 보여 주지 않는다.
             if (((Number) vr.get("supported")).intValue() == 0) {
                 out.remove("answer");
-                out.put("error", "AI 가 쓴 답변이 근거로 뒷받침되지 않아 보여 주지 않습니다. 찾은 근거에 답이 없을 수 있습니다. 오른쪽 근거를 직접 확인하거나 다른 표현으로 물어 보세요.");
-                audit.log(auth.getName(), "CONSULT_AI_BLOCKED", "unsupported", llm.model());
+                String need = o.path("needs_check").asText("").strip(), whyNot = whySummary(vr);
+                if (need.matches("(?i)none|null|n/a|없음|해당 ?없음|-|\\.+")) need = "";   // 모델이 빈 값 대신 적는 말
+                boolean absent = ABSENT.matcher(ans).find();
+                // 두 경우를 나눠 알린다: ① 근거에 답이 없다고 모델이 스스로 쓴 경우 ② 답은 썼지만 근거와 맞는 줄이 없는 경우.
+                if (absent) out.put("error", "근거는 찾았지만 그 안에 이 질문의 답이 나와 있지 않습니다(AI 도 \"근거에서 확인되지 않는다\"고 답했습니다)."
+                        + (need.isEmpty() ? "" : " 더 확인할 것: " + (need.length() > 200 ? need.substring(0, 200) : need))
+                        + " 오른쪽 근거를 직접 살펴보거나, 자료 종류·범위를 바꾸거나, 답이 담긴 자료를 지식관리에 등록해 주세요.");
+                else out.put("error", "AI 가 답변을 썼지만 찾은 근거와 맞춰 보니 확인되는 줄이 없어 보여 주지 않습니다(" + whyNot + "). 표현을 바꿔 다시 묻거나 오른쪽 근거를 직접 확인하세요.");
+                out.put("blocked", absent ? "absent" : "unsupported");
+                audit.log(auth.getName(), "CONSULT_AI_BLOCKED", absent ? "absent" : "unsupported", llm.model() + " · " + whyNot);
                 return out;
             }
             audit.log(auth.getName(), "CONSULT_AI_DRAFT", String.valueOf(out.get("confidence")), llm.model());

@@ -337,8 +337,11 @@ ol.whylist{padding-left:1.4rem}ol.whylist li{margin-bottom:1rem}ol.whylist .law-
 .bubble-body ul,.bubble-body ol{margin:.3em 0 .6em;padding-left:1.3em}.bubble-body li{margin:.25em 0}.bubble-body h3{font-size:1rem;margin:.6em 0 .3em}
 .bubble-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
 .typing{color:var(--mute)}.chat-err{color:var(--bad)}.chat-check{background:rgba(200,140,0,.1);border-radius:8px;padding:6px 10px;margin-top:.5em}
-.cite{display:inline-block;min-width:1.5em;height:1.5em;line-height:1.5em;text-align:center;font-size:.78rem;font-weight:700;border-radius:999px;border:0;padding:0 .35em;margin:0 .15em;background:var(--brand);color:#fff;vertical-align:baseline}
-button.cite{cursor:pointer}
+/* 근거 번호: 근거 카드 머리의 번호는 옅은 테두리 동그라미, 답변 글 안의 번호는 각주처럼 작은 회색 [1] (누르면 그 근거로 이동) */
+.cite{display:inline-block;min-width:1.5em;height:1.5em;line-height:1.5em;text-align:center;font-size:.78rem;font-weight:600;border-radius:999px;border:1px solid var(--line-2);padding:0 .35em;margin:0 .15em;background:var(--panel-2);color:var(--ink-2);vertical-align:baseline}
+button.cite{cursor:pointer;display:inline;min-width:0;height:auto;line-height:1;border:0;border-radius:0;background:none;padding:0;margin:0 .1em;font-size:.72em;font-weight:500;color:var(--mute);vertical-align:super}
+button.cite::before{content:"["}button.cite::after{content:"]"}
+button.cite:hover,button.cite:focus-visible{color:var(--brand);text-decoration:underline}
 .linklike{border:0;background:none;padding:0;color:var(--brand);font:inherit;font-size:.86rem;cursor:pointer;text-decoration:underline}
 .chat-input{border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:10px 12px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
 .chat-input textarea{width:100%;border:0;outline:0;resize:none;background:transparent;font:inherit;line-height:1.5;max-height:160px;box-sizing:border-box}
@@ -365,3 +368,66 @@ button.cite{cursor:pointer}
 .upbox progress{flex:1 1 14rem;height:.9rem;min-width:10rem}
 .uppct{font-weight:700;min-width:3.2em;text-align:right}
 .jobsteps{gap:.4rem;flex-wrap:wrap;margin-top:.5rem}
+
+/* 다른 서비스 화면을 본문 칸에 끼워 보이는 화면(평가공정성 점검): 본문 여백 없이 화면 높이를 다 쓴다 */
+main.embed{max-width:none;margin:0;padding:0;display:flex;flex-direction:column;height:100vh}
+main.embed .embedbar{display:flex;align-items:center;gap:12px;padding:8px 16px;border-bottom:1px solid var(--line,#d9dee7);font-size:.9rem}
+main.embed .embedbar .btn{margin-left:auto}
+main.embed .embedframe{flex:1 1 auto;width:100%;border:0;min-height:0}
+@media (max-width:900px){main.embed{height:calc(100vh - 120px)}}
+
+/* ===== 묶음별 2단 입력 양식(업종 상세·신규등록) ===== */
+.fsec{font-size:13px;font-weight:700;color:var(--ink-2);margin:24px 0 12px;padding-bottom:7px;border-bottom:1px solid var(--line)}
+.plainfs>.fsec:first-child{margin-top:0}
+.fsec small{font-weight:400;color:var(--mute);margin-left:8px}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px}
+.fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fld.wide{grid-column:1/-1}
+.fld>label,.fld>.lbl{font-size:12.5px;font-weight:600;color:var(--ink-2);margin:0}
+.fld textarea{min-height:72px}
+.fld .rov{margin:0;padding:10px 12px;min-height:42px;background:var(--panel-2);border:1px dashed var(--line-2);border-radius:10px;color:var(--ink-2);overflow-wrap:anywhere}
+.fld .sub{font-size:12px;color:var(--mute);font-weight:400}
+.fld input[readonly]{background:var(--panel-2)}
+/* 조회만 하는 상태(로그인 안 함·삭제된 업종): 입력 안내 문구를 숨기고 값이 또렷하게 보이게 한다 */
+.plainfs:disabled input,.plainfs:disabled select,.plainfs:disabled textarea{background:var(--panel-2);color:var(--ink);-webkit-text-fill-color:var(--ink);opacity:1;border-style:dashed;resize:none}
+.plainfs:disabled ::placeholder{color:transparent;-webkit-text-fill-color:transparent}
+.plainfs:disabled .edit-only{display:none}
+.plainfs:disabled textarea{min-height:0}
+details.fold>summary{cursor:pointer;font-weight:700;display:flex;align-items:center;gap:8px}
+details.fold[open]>summary{margin-bottom:10px}
+.pendlist{margin:0;padding-left:1.2rem;columns:2;column-gap:28px;font-size:13.5px}
+@media(max-width:900px){.fgrid{grid-template-columns:1fr}.pendlist{columns:1}}
+
+/* ===== 영향 업종 상세(AI 리포트) ===== */
+.pn{align-items:center;margin:14px 0 12px}
+.rd-top{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:18px;align-items:start;margin-bottom:18px}
+.rd-top>.panel{margin-bottom:0}
+dl.kv{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px 14px;margin:10px 0 0}
+dl.kv dt{font-size:12.5px;font-weight:700;color:var(--mute);padding-top:2px}
+dl.kv dd{margin:0;overflow-wrap:anywhere}
+dl.kv dd .quote{margin:0}
+.law-text.clip{max-height:300px;overflow:auto;margin:0}
+table.card.rv{table-layout:fixed;width:100%}
+table.card.rv th:nth-child(1){width:13%}table.card.rv th:nth-child(2){width:25%}table.card.rv th:nth-child(3){width:86px}table.card.rv th:nth-child(4){width:25%}
+table.card.rv td{overflow-wrap:anywhere;white-space:normal}
+table.card.rv td.k-add,table.card.rv td.k-mod,table.card.rv td.k-same{white-space:nowrap}
+table.card.rv tr.chg>th,table.card.rv tr.chg>td{background:color-mix(in srgb,var(--warn) 9%,transparent)}
+table.card.rv input[type=text],table.card.rv input[type=date],table.card.rv select{padding:7px 10px}
+.choice{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.choice label{display:inline-flex;align-items:center;gap:5px;margin:0;font-weight:400;font-size:13.5px;color:var(--ink);white-space:nowrap}
+/* 직접 입력을 고른 줄에서만 입력 칸을 보인다(고르지 않은 줄은 한 줄로 줄어든다) */
+.choice input[type=text]{display:none;flex:1 1 100%}
+.choice:has(input[value=edit]:checked) input[type=text]{display:block}
+
+/* 상담 답변 안의 표 */
+.chat-tw{overflow-x:auto;margin:.5em 0 .7em}
+.chat-table{width:100%;border-collapse:collapse;font-size:.93em;margin:0}
+.chat-table th,.chat-table td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top;white-space:normal}
+.chat-table th{background:var(--panel-2);font-weight:700;color:var(--ink-2);white-space:nowrap}
+.chat-table tr.unverified td{background:color-mix(in srgb,var(--warn) 10%,transparent)}
+
+/* 게시판 첨부 파일 목록 */
+.filelist { list-style: none; margin: 0 0 12px; padding: 0; }
+.filelist li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line, #e5e7eb); }
+.filelist li:last-child { border-bottom: 0; }
+.filelist label { font-weight: 400; margin: 0; }

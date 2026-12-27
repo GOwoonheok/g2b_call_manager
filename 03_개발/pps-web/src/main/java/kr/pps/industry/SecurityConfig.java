@@ -37,6 +37,8 @@ public class SecurityConfig {
                 }))
                 .logout(l -> l.logoutSuccessUrl("/"))
                 .headers(h -> h
+                        // HSTS 는 보내지 않는다: 호스트 단위라 포트를 가리지 않는데, 같은 호스트의 다른 포트에 평문 서비스가 있다(통합 입구 7443, 평가공정성 쪽 규칙과 같음).
+                        .httpStrictTransportSecurity(s -> s.disable())
                         .contentSecurityPolicy(c -> c.policyDirectives(
                                 "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
                                         + "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"))

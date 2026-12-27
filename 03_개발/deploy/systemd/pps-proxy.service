@@ -1,0 +1,28 @@
+# G2B 업무지원 플랫폼 — 통합 입구(TLS). 호스트 포트를 여는 유일한 컨테이너.
+# /pps-industry/ 는 pps-web, 그 밖의 주소는 평가공정성 점검(컨테이너 이름 fair, 내부 7443)으로 보낸다.
+# PPS_PUBLISH: 전환 전 확인 때는 127.0.0.1:6443, 전환 뒤에는 7443 (pps.env).
+[Unit]
+Description=G2B 업무지원 플랫폼 - 통합 입구(TLS)
+After=pps-web.service
+Requires=pps-web.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=/srv/pps/conf/pps.env
+TimeoutStartSec=120
+ExecStart=/usr/bin/podman run -d --name pps-proxy --replace \
+    --pull=never \
+    --restart unless-stopped \
+    --network pps-front \
+    -p ${PPS_PUBLISH}:8443 \
+    --memory 256m \
+    --read-only --tmpfs /tmp \
+    --cap-drop ALL --security-opt no-new-privileges \
+    -v /srv/pps/tls:/etc/pps/tls:ro,Z \
+    --log-driver journald \
+    localhost/pps-proxy:${PPS_VERSION}
+ExecStop=/usr/bin/podman stop -t 20 pps-proxy
+
+[Install]
+WantedBy=multi-user.target

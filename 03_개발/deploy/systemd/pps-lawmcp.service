@@ -1,0 +1,28 @@
+# G2B 업무지원 플랫폼 — 법령 MCP 서버(korean-law-mcp). 법제처로 나가야 하므로 pps-front 에 둔다. 없어도 나머지는 동작한다.
+[Unit]
+Description=G2B 업무지원 플랫폼 - 법령 MCP 서버
+After=pps-db.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=/srv/pps/conf/pps.env
+TimeoutStartSec=120
+ExecStartPre=/bin/sh -c '/usr/bin/podman network exists pps-front || /usr/bin/podman network create pps-front'
+ExecStart=/usr/bin/podman run -d --name pps-lawmcp --replace \
+    --pull=never \
+    --restart unless-stopped \
+    --network pps-front --network-alias pps-lawmcp \
+    --memory 512m --pids-limit 200 \
+    --read-only --tmpfs /tmp \
+    --cap-drop ALL --security-opt no-new-privileges \
+    --env-file /srv/pps/conf/pps.env \
+    --secret pps_lawmcp_token,type=env,target=MCP_AUTH_TOKEN \
+    --health-cmd "wget -q --spider http://127.0.0.1:8000/health || exit 1" \
+    --health-interval 30s --health-start-period 15s \
+    --log-driver journald \
+    localhost/pps-lawmcp:${PPS_VERSION}
+ExecStop=/usr/bin/podman stop -t 20 pps-lawmcp
+
+[Install]
+WantedBy=multi-user.target

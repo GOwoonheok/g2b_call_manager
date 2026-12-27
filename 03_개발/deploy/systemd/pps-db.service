@@ -1,0 +1,29 @@
+# G2B 업무지원 플랫폼 — DB. root 의 systemd + podman run (평가공정성 fair.service 와 같은 방식).
+[Unit]
+Description=G2B 업무지원 플랫폼 - DB (PostgreSQL)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=/srv/pps/conf/pps.env
+TimeoutStartSec=300
+ExecStartPre=/bin/sh -c '/usr/bin/podman network exists pps-back || /usr/bin/podman network create --internal pps-back'
+ExecStartPre=/bin/sh -c '/usr/bin/podman network exists pps-front || /usr/bin/podman network create pps-front'
+ExecStart=/usr/bin/podman run -d --name pps-db --replace \
+    --pull=never \
+    --restart unless-stopped \
+    --network pps-back --network-alias pps-db \
+    --memory 1g --pids-limit 300 \
+    --security-opt no-new-privileges \
+    -e POSTGRES_DB=pps -e POSTGRES_USER=pps_app -e POSTGRES_PASSWORD_FILE=/run/secrets/pg_pw \
+    --secret pps_db_password,target=pg_pw \
+    -v pps-db-data:/var/lib/postgresql/data \
+    --health-cmd "pg_isready -U pps_app -d pps" --health-interval 10s --health-retries 6 \
+    --log-driver journald \
+    docker.io/library/postgres:16
+ExecStop=/usr/bin/podman stop -t 60 pps-db
+
+[Install]
+WantedBy=multi-user.target

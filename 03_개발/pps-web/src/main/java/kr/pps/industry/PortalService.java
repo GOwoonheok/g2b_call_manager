@@ -164,15 +164,60 @@ public class PortalService {
     }
     public Map<String, Object> post(long id) { var l = jdbc.queryForList("select * from board_post where id=? and not deleted", id); return l.isEmpty() ? null : l.get(0); }
 
-    public String savePost(String actor, boolean admin, Long id, Map<String, String> f) {
+    /** 첨부 파일 규칙: 글 하나에 5개, 파일 하나 20MB, 문서·그림·압축 파일만. */
+    public static final int FILE_MAX = 5;
+    public static final long FILE_BYTES = 20L * 1024 * 1024;
+    public static final java.util.Set<String> FILE_EXT = java.util.Set.of("pdf", "hwp", "hwpx", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "zip", "png", "jpg", "jpeg", "gif");
+
+    public List<Map<String, Object>> files(long postId) {
+        return jdbc.queryForList("select id, name, size from board_file where post_id=? order by id", postId);
+    }
+
+    /** 내려받을 파일(지워진 글의 파일은 주지 않는다). 없으면 null. */
+    public Map<String, Object> file(long fileId) {
+        var l = jdbc.queryForList("select f.name, f.size, f.data from board_file f join board_post p on p.id=f.post_id where f.id=? and not p.deleted", fileId);
+        return l.isEmpty() ? null : l.get(0);
+    }
+
+    private static String fileName(org.springframework.web.multipart.MultipartFile mf) {
+        String n = mf.getOriginalFilename() == null ? "" : mf.getOriginalFilename().replace('\\', '/');
+        n = n.substring(n.lastIndexOf('/') + 1).replaceAll("[\\p{Cntrl}\"<>:|?*]", "").strip();
+        return n.length() > 200 ? n.substring(n.length() - 200) : n;
+    }
+
+    private String checkFiles(Long id, List<org.springframework.web.multipart.MultipartFile> add, List<Long> remove) {
+        int keep = 0;
+        if (id != null) for (Map<String, Object> f : files(id)) if (!remove.contains(((Number) f.get("id")).longValue())) keep++;
+        if (keep + add.size() > FILE_MAX) return "첨부 파일은 글 하나에 " + FILE_MAX + "개까지 올릴 수 있습니다.";
+        for (var mf : add) {
+            String n = fileName(mf), ext = n.contains(".") ? n.substring(n.lastIndexOf('.') + 1).toLowerCase() : "";
+            if (n.isEmpty() || !FILE_EXT.contains(ext)) return "올릴 수 없는 파일입니다: " + n + " (문서·그림·압축 파일만 올릴 수 있습니다)";
+            if (mf.getSize() > FILE_BYTES) return "파일이 너무 큽니다: " + n + " (파일 하나에 20MB 까지)";
+        }
+        return null;
+    }
+
+    public String savePost(String actor, boolean admin, Long id, Map<String, String> f) { return savePost(actor, admin, id, f, List.of(), List.of()); }
+
+    @org.springframework.transaction.annotation.Transactional
+    public String savePost(String actor, boolean admin, Long id, Map<String, String> f, List<org.springframework.web.multipart.MultipartFile> upload, List<Long> remove) {
+        List<org.springframework.web.multipart.MultipartFile> add = upload.stream().filter(x -> x != null && !x.isEmpty()).toList();
         String kind = f.getOrDefault("kind", "FREE"), title = f.getOrDefault("title", "").trim(), body = f.getOrDefault("body", "").trim();
         if (!KINDS.containsKey(kind)) return "구분을 고르세요.";
         if ("NOTICE".equals(kind) && !admin) return "공지는 관리자만 올릴 수 있습니다.";
         if (title.length() < 2 || title.length() > 200) return "제목을 2~200자로 적으세요.";
         if (body.length() < 2 || body.length() > 20000) return "내용을 2~20,000자로 적으세요.";
         boolean pinned = admin && "on".equals(f.get("pinned"));
+        if (id != null) {
+            Map<String, Object> own = post(id);
+            if (own == null) return "글을 찾을 수 없습니다.";
+            if (!admin && !actor.equals(own.get("created_by"))) return "본인이 쓴 글만 고칠 수 있습니다.";
+        }
+        String fileErr = checkFiles(id, add, remove);
+        if (fileErr != null) return fileErr;
+        long postId;
         if (id == null) {
-            jdbc.update("insert into board_post(kind,title,body,pinned,created_by) values (?,?,?,?,?)", kind, title, body, pinned, actor);
+            postId = jdbc.queryForObject("insert into board_post(kind,title,body,pinned,created_by) values (?,?,?,?,?) returning id", Long.class, kind, title, body, pinned, actor);
             audit.log(actor, "POST_CREATE", kind, title.length() + "자");
         } else {
             Map<String, Object> p = post(id);
@@ -180,6 +225,14 @@ public class PortalService {
             if (!admin && !actor.equals(p.get("created_by"))) return "본인이 쓴 글만 고칠 수 있습니다.";
             jdbc.update("update board_post set kind=?,title=?,body=?,pinned=?,updated_by=?,updated_at=now() where id=?", kind, title, body, pinned, actor, id);
             audit.log(actor, "POST_UPDATE", String.valueOf(id), null);
+            postId = id;
+        }
+        for (Long rid : remove) if (jdbc.update("delete from board_file where id=? and post_id=?", rid, postId) > 0) audit.log(actor, "POST_FILE_DELETE", String.valueOf(postId), null);
+        for (var mf : add) {
+            byte[] data;
+            try { data = mf.getBytes(); } catch (java.io.IOException e) { throw new IllegalStateException("첨부 파일을 읽지 못했습니다."); }
+            jdbc.update("insert into board_file(post_id, name, size, data, created_by) values (?,?,?,?,?)", postId, fileName(mf), (long) data.length, data, actor);
+            audit.log(actor, "POST_FILE_ADD", String.valueOf(postId), data.length / 1024 + "KB");
         }
         return null;
     }

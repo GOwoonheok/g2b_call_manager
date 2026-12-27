@@ -1,5 +1,5 @@
 [Unit]
-Description=PPS 업종 DB - TLS 프록시(6443)
+Description=PPS 업종 DB - TLS 프록시(7443, 평가공정성 점검과 함께 쓰는 통합 입구)
 After=pps-web.service
 Requires=pps-web.service
 
@@ -7,7 +7,7 @@ Requires=pps-web.service
 ContainerName=pps-proxy
 Image=localhost/pps-proxy:@VERSION@
 Network=pps-front.network
-PublishPort=6443:8443
+PublishPort=7443:8443
 Volume=/srv/pps/tls:/etc/pps/tls:ro,Z
 ReadOnly=true
 Tmpfs=/tmp

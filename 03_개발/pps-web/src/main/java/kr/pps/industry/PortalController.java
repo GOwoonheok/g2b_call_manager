@@ -107,7 +107,7 @@ public class PortalController {
     String post(@PathVariable long id, Model m, Authentication auth) {
         Map<String, Object> p = portal.post(id);
         if (p == null) return "redirect:/board";
-        m.addAttribute("p", p); m.addAttribute("kinds", PortalService.KINDS);
+        m.addAttribute("p", p); m.addAttribute("kinds", PortalService.KINDS); m.addAttribute("files", portal.files(id));
         m.addAttribute("mine", !Gate.anonymous(auth) && (auth.getName().equals(p.get("created_by")) || isAdmin(auth)));
         return "board-post";
     }
@@ -129,13 +129,16 @@ public class PortalController {
 
     private String form(Model m, Map<String, Object> f, Long id, Authentication auth) {
         m.addAttribute("f", f); m.addAttribute("id", id); m.addAttribute("kinds", PortalService.KINDS); m.addAttribute("admin", isAdmin(auth));
+        m.addAttribute("files", id == null ? List.of() : portal.files(id));
         return "board-form";
     }
 
     @PostMapping({"/board", "/board/{id:\\d+}"})
     @PreAuthorize(WRITERS)
-    String savePost(@PathVariable(required = false) Long id, @RequestParam Map<String, String> p, Authentication auth, Model m, RedirectAttributes ra) {
-        String err = portal.savePost(auth.getName(), isAdmin(auth), id, p);
+    String savePost(@PathVariable(required = false) Long id, @RequestParam Map<String, String> p,
+                    @RequestParam(name = "files", required = false) List<org.springframework.web.multipart.MultipartFile> files,
+                    @RequestParam(name = "removeFile", required = false) List<Long> removeFile, Authentication auth, Model m, RedirectAttributes ra) {
+        String err = portal.savePost(auth.getName(), isAdmin(auth), id, p, files == null ? List.of() : files, removeFile == null ? List.of() : removeFile);
         if (err != null) {
             Map<String, Object> f = new HashMap<>(p); f.put("pinned", "on".equals(p.get("pinned")));
             m.addAttribute("error", err);
@@ -143,6 +146,17 @@ public class PortalController {
         }
         ra.addFlashAttribute("ok", "저장했습니다.");
         return "redirect:/board";
+    }
+
+    /** 첨부 파일 내려받기. 게시판을 읽을 수 있으면 받을 수 있다. 브라우저가 열지 않고 저장하게 한다. */
+    @GetMapping("/board/files/{fid:\\d+}")
+    org.springframework.http.ResponseEntity<byte[]> boardFile(@PathVariable long fid) {
+        Map<String, Object> f = portal.file(fid);
+        if (f == null) return org.springframework.http.ResponseEntity.notFound().build();
+        String name = java.net.URLEncoder.encode(String.valueOf(f.get("name")), java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+        return org.springframework.http.ResponseEntity.ok().contentType(org.springframework.http.MediaType.APPLICATION_OCTET_STREAM)
+                .header("Content-Disposition", "attachment; filename*=UTF-8''" + name).header("X-Content-Type-Options", "nosniff").header("Cache-Control", "private, no-store")
+                .body((byte[]) f.get("data"));
     }
 
     @PostMapping("/board/{id:\\d+}/delete")

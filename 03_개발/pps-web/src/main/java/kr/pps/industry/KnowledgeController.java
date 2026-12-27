@@ -26,8 +26,9 @@ public class KnowledgeController {
 
     private final PageRenderer pages;
     private final PdfOcrService ocr;
+    private final KgService kg;
 
-    public KnowledgeController(AgencyClient agency, AuditService audit, PageRenderer pages, PdfOcrService ocr) { this.agency = agency; this.audit = audit; this.pages = pages; this.ocr = ocr; }
+    public KnowledgeController(AgencyClient agency, AuditService audit, PageRenderer pages, PdfOcrService ocr, KgService kg) { this.agency = agency; this.audit = audit; this.pages = pages; this.ocr = ocr; this.kg = kg; }
 
     /** 발표 자료면 원본을 플랫폼에 보관한다(슬라이드를 그림으로 보여 주려고). 실패해도 등록은 이미 됐으므로 막지 않는다. */
     private void keepSlides(Payload pl, Map<String, Object> r, MultipartFile file, Authentication a) {
@@ -304,7 +305,7 @@ public class KnowledgeController {
                 }
                 default -> {
                     if (!"삭제".equals(confirm)) { ra.addFlashAttribute("error", "삭제하려면 확인 칸에 '삭제'라고 적으세요."); return "redirect:/kb/docs/" + id; }
-                    agency.adminJson(who(a), "DELETE", "/documents/" + id, null); pages.deleteSlideSource(id); msg = "문서를 삭제했습니다.";
+                    agency.adminJson(who(a), "DELETE", "/documents/" + id, null); pages.deleteSlideSource(id); kg.forget(id); msg = "문서를 삭제했습니다.";
                 }
             }
             audit.log(a.getName(), "KB_" + act.toUpperCase(), String.valueOf(id), null);

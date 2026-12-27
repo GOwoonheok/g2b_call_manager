@@ -2,9 +2,9 @@
 
 설계 정본: `../02_설계방향/11_개선판_설계서_업종관리_법령연계.md` (§11 개발 순서 1~3단계)
 
-## 구성 (컨테이너 3개, 호스트 6443)
+## 구성 (호스트 7443 — 평가공정성 점검과 함께 쓰는 통합 입구)
 ```
-브라우저 ─ https://localhost:6443/pps-industry/ ─▶ pps-proxy(nginx, TLS) ─▶ pps-web(Java 21·Spring Boot) ─▶ pps-db(PostgreSQL 16)
+브라우저 ─ https://localhost:7443/pps-industry/ ─▶ pps-proxy(nginx, TLS) ─▶ pps-web(Java 21·Spring Boot) ─▶ pps-db(PostgreSQL 16)
 ```
 네트워크: `pps-front`(proxy·web), `pps-back`(web·db, `--internal`). DB 는 호스트로 열지 않는다.
 

@@ -48,7 +48,8 @@ until [ "$(podman inspect -f '{{.State.Health.Status}}' pps-db)" = healthy ]; do
 
 # 법령 MCP 서버: 바깥(법제처)으로 나가야 하므로 pps-front 에 둔다. 호스트로는 열지 않는다. 인증값(OC)은 넣지 않는다(pps-web 이 요청마다 넘김).
 # LAW_REFERER 는 법제처에 등록한 이 시스템의 주소. 개발 PC 는 등록돼 있지 않으므로 법제처가 거절하는 것이 정상이다.
-PPS_LAW_REFERER="${PPS_LAW_REFERER:-https://localhost:6443/}"
+PPS_PORT="${PPS_PORT:-7443}"   # 브라우저가 붙는 호스트 포트(평가공정성 점검과 함께 쓰는 통합 입구)
+PPS_LAW_REFERER="${PPS_LAW_REFERER:-https://localhost:$PPS_PORT/}"
 podman run -d --name pps-lawmcp --network pps-front --network-alias pps-lawmcp \
   --memory 512m --pids-limit 200 --read-only --tmpfs /tmp --security-opt no-new-privileges --cap-drop ALL \
   --secret pps_lawmcp_token,type=env,target=MCP_AUTH_TOKEN \
@@ -71,9 +72,12 @@ podman run -d --name pps-web --network pps-back --network pps-front \
   -v "$ROOT/data:/srv/pps/import:ro" \
   localhost/pps-web:dev >/dev/null
 
-podman run -d --name pps-proxy --network pps-front -p 6443:8443 \
+podman run -d --name pps-proxy --network pps-front -p "$PPS_PORT:8443" \
   --memory 128m --read-only --tmpfs /tmp --security-opt no-new-privileges --cap-drop ALL \
   -v "$SEC/tls:/etc/pps/tls:ro" \
   localhost/pps-proxy:dev >/dev/null
 
-echo "기동 요청 완료. 상태 확인: podman ps --filter name=pps-   /  https://localhost:6443/pps-industry/"
+# 평가공정성 점검(개발 PC 는 fair-portal, 망 별칭 fair)이 만들어져 있으면 같이 켠다. 없으면 그 메뉴만 "연결할 수 없습니다"로 나온다.
+podman container exists fair-portal && podman start fair-portal >/dev/null || true
+
+echo "기동 요청 완료. 상태 확인: podman ps --filter name=pps-   /  https://localhost:$PPS_PORT/pps-industry/"
