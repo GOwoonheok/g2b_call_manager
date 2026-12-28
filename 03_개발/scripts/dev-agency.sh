@@ -10,8 +10,12 @@ SRC="$ROOT/../99_PPS_AI"; D="$ROOT/.dev-agency"; PY="$D/venv/Scripts/python.exe"
 HOST="${AGENCY_HOST:-$(ipconfig 2>/dev/null | tr -d '\r' | grep -a 'IPv4' | grep -o '172\.[0-9.]*' | head -1)}"
 HOST="${HOST:-127.0.0.1}"
 export PATH="$HOME/.local/bin:$PATH" UV_NATIVE_TLS=1
-export AGENCY_DATA_DIR="$D/data" AGENCY_MODELS_DIR="$SRC/.local/models" QDRANT_URL=http://127.0.0.1:6333 AGENCY_LITE="${AGENCY_LITE:-0}" APP_ENV=dev
+# 모델 폴더가 비어 있으면 가벼운 모드(AGENCY_LITE=1)가 기본 — 실제 모델(bge-m3·gte)을 받으면 자동으로 0
+export AGENCY_DATA_DIR="$D/data" AGENCY_MODELS_DIR="$SRC/.local/models" QDRANT_URL=http://127.0.0.1:6333 APP_ENV=dev
+export AGENCY_LITE="${AGENCY_LITE:-$([ -n "$(ls -A "$SRC/.local/models" 2>/dev/null)" ] && echo 0 || echo 1)}"
 export JWT_SECRET_FILE="$ROOT/.dev-secrets/agency_jwt_secret" PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+# SSL_CERT_FILE 이 없는 파일을 가리키면(폴더 이름 변경 등) httpx 가 기동에 실패한다 → 저장소의 사내 CA 번들로 보정
+if [ ! -f "${SSL_CERT_FILE:-}" ] && [ -f "$SRC/.local/corp-ca-bundle.pem" ]; then export SSL_CERT_FILE="$SRC/.local/corp-ca-bundle.pem"; fi
 mkdir -p "$D/data"
 case "${1:-status}" in
   setup)

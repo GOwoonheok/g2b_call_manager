@@ -52,6 +52,8 @@ public class LlmClient {
     private HttpRequest.Builder req(LlmProfileService.Profile p, String path, int seconds) {
         HttpRequest.Builder rb = HttpRequest.newBuilder(URI.create(base(p.baseUrl()) + path)).timeout(Duration.ofSeconds(seconds));
         if (!p.apiKey().isBlank()) rb.header("Authorization", "Bearer " + p.apiKey());
+        String host = URI.create(base(p.baseUrl())).getHost();
+        if (host != null && host.endsWith("anthropic.com")) rb.header("anthropic-version", "2023-06-01");   // Anthropic 은 /models 등 네이티브 경로에 이 머리말이 없으면 400
         return rb;
     }
 
@@ -116,12 +118,16 @@ public class LlmClient {
             body.put("seed", 7);
             if ("on".equals(p.jsonMode())) body.putObject("response_format").put("type", "json_object");
             body.put("reasoning_effort", "none");               // 추론 과정 출력 끔(지원 서버에서만 적용)
-            if (p.extraJson() != null && !p.extraJson().isBlank()) {                 // 게이트웨이별 추가 필드
-                json.readTree(p.extraJson()).fields().forEachRemaining(e -> body.set(e.getKey(), e.getValue()));
+            if (p.extraJson() != null && !p.extraJson().isBlank()) {                 // 게이트웨이별 추가 필드(값이 null 이면 그 기본 필드를 뺀다)
+                json.readTree(p.extraJson()).fields().forEachRemaining(e -> {
+                    if (e.getValue().isNull()) body.remove(e.getKey()); else body.set(e.getKey(), e.getValue());
+                });
             }
             var msgs = body.putArray("messages");
             msgs.addObject().put("role", "system").put("content", system);
-            msgs.addObject().put("role", "user").put("content", user + "\n/no_think");
+            // /no_think 는 qwen 계열의 생각 끄기 문법 — 다른 모델(gemma·범정부 등)에는 붙이지 않는다(프롬프트 오염)
+            String noThink = p.model().toLowerCase().contains("qwen") ? "\n/no_think" : "";
+            msgs.addObject().put("role", "user").put("content", user + noThink);
             HttpRequest rq = req(p, "/chat/completions", p.timeoutSec()).header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build();
             HttpResponse<String> r = http.send(rq, HttpResponse.BodyHandlers.ofString());
@@ -174,8 +180,10 @@ public class LlmClient {
             body.put("stream", false);
             body.put("seed", 7);
             body.put("reasoning_effort", "none");
-            if (p.extraJson() != null && !p.extraJson().isBlank()) {
-                json.readTree(p.extraJson()).fields().forEachRemaining(e -> body.set(e.getKey(), e.getValue()));
+            if (p.extraJson() != null && !p.extraJson().isBlank()) {                 // 게이트웨이별 추가 필드(값이 null 이면 그 기본 필드를 뺀다)
+                json.readTree(p.extraJson()).fields().forEachRemaining(e -> {
+                    if (e.getValue().isNull()) body.remove(e.getKey()); else body.set(e.getKey(), e.getValue());
+                });
             }
             var content = body.putArray("messages").addObject().put("role", "user").putArray("content");
             content.addObject().put("type", "text").put("text", prompt);

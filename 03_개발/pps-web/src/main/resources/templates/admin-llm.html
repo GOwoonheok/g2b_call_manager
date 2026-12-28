@@ -49,7 +49,8 @@
         <div><label for="x">최대 출력 토큰</label><input id="x" name="maxTokens" type="number" min="100" max="8000" th:value="${editing} ? ${f.max_tokens} : 700"></div>
       </div>
       <p class="mt"><label for="e">요청 본문 추가 필드 (JSON, 선택)</label><textarea id="e" name="extraJson" placeholder='{"skip_special_tokens": false}' th:text="${editing and f.extra_json != null} ? ${f.extra_json} : ''"></textarea>
-        <span class="hint">게이트웨이마다 다른 요청 본문을 맞추는 용도입니다. model·messages·stream 은 쓸 수 없습니다.</span></p>
+        <span class="hint">게이트웨이마다 다른 요청 본문을 맞추는 용도입니다. model·messages·stream 은 쓸 수 없습니다.
+          값을 <code>null</code> 로 주면 그 기본 필드를 뺍니다(예: 외부 API 가 거부하는 필드 제거 <code>{"reasoning_effort": null, "seed": null}</code>).</span></p>
       <fieldset class="panel mt">
         <legend><strong>범정부 LLM — 데이터 반출 심사</strong></legend>
         <p class="hint">범정부 LLM 으로 보내는 입력(공개 법령 조문, 업종명·코드로 한정)의 반출 심사가 끝나기 전에는 <strong>연결 시험도 활성도 할 수 없습니다.</strong> 심사 번호나 결과 메모를 적고 확인 표시를 하세요(설계 04 §7.9, 05 AL-04).</p>

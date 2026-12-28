@@ -7,6 +7,10 @@ SEC="$ROOT/.dev-secrets"
 mkdir -p "$SEC/tls"
 
 # 1) 비밀·인증서 (없을 때만 만든다. 값은 이 폴더에만 있고 문서·채팅에 쓰지 않는다)
+mk_secret() {  # podman 4.9 의 --replace 는 secret 이 없으면 실패한다 → 없으면 그냥 만든다. 값은 표준입력으로
+  if podman secret exists "$1"; then podman secret create --replace "$1" - >/dev/null
+  else podman secret create "$1" - >/dev/null; fi
+}
 [ -f "$SEC/db_password" ]        || openssl rand -hex 24 | tr -d '\r\n' > "$SEC/db_password"
 [ -f "$SEC/secret_key" ]        || openssl rand -hex 32 | tr -d '\r\n' > "$SEC/secret_key"
 [ -f "$SEC/agency_jwt_secret" ] || openssl rand -hex 32 | tr -d '\r\n' > "$SEC/agency_jwt_secret"
@@ -16,12 +20,12 @@ if [ ! -f "$SEC/tls/server.crt" ]; then
     -subj "/CN=pps.local" -addext "subjectAltName=DNS:localhost,DNS:pps.local,IP:127.0.0.1" 2>/dev/null
   chmod 644 "$SEC/tls/server.key"   # 개발용: 컨테이너 사용자(101)가 읽어야 한다
 fi
-printf %s "$(cat "$SEC/db_password")"        | podman secret create --replace pps_db_password -  >/dev/null
-printf %s "$(cat "$SEC/bootstrap_password")" | podman secret create --replace pps_bootstrap_password - >/dev/null
-printf %s "$(cat "$SEC/secret_key")" | podman secret create --replace pps_secret_key - >/dev/null
-printf %s "$(cat "$SEC/agency_jwt_secret")" | podman secret create --replace pps_agency_jwt - >/dev/null
+printf %s "$(cat "$SEC/db_password")"        | mk_secret pps_db_password
+printf %s "$(cat "$SEC/bootstrap_password")" | mk_secret pps_bootstrap_password
+printf %s "$(cat "$SEC/secret_key")" | mk_secret pps_secret_key
+printf %s "$(cat "$SEC/agency_jwt_secret")" | mk_secret pps_agency_jwt
 [ -f "$SEC/lawmcp_token" ] || openssl rand -hex 32 | tr -d '\r\n' > "$SEC/lawmcp_token"
-printf %s "$(cat "$SEC/lawmcp_token")" | podman secret create --replace pps_lawmcp_token - >/dev/null
+printf %s "$(cat "$SEC/lawmcp_token")" | mk_secret pps_lawmcp_token
 
 # 2) 네트워크·볼륨
 podman network exists pps-back  || podman network create --internal pps-back  >/dev/null
@@ -56,7 +60,16 @@ podman run -d --name pps-lawmcp --network pps-front --network-alias pps-lawmcp \
   -e LAW_REFERER="$PPS_LAW_REFERER" -e LAW_USER_AGENT="pps-industry-lawmcp/1.0" -e ALLOW_QUERY_API_KEY=0 -e FALLBACK_RATE_LIMIT_RPM=0 \
   localhost/pps-lawmcp:dev >/dev/null
 
+# 사내 TLS 검사망(외부 HTTPS 가 사내 CA 로 재서명됨)이면 .dev-secrets/trust/cacerts.p12(기본 cacerts + 사내 CA)를 쓴다.
+# 만드는 법: 사내 CA 를 trust/pps-ca.pem 으로 두고 keytool -importcert 로 cacerts 사본에 추가(개발 PC 전용, 폐쇄망 서버는 외부로 안 나감).
+TRUST_OPTS=()
+if [ -f "$SEC/trust/cacerts.p12" ]; then
+  TRUST_OPTS=(-v "$SEC/trust:/etc/pps/trust:ro" \
+    -e "JAVA_TOOL_OPTIONS=-Xmx512m -XX:+ExitOnOutOfMemoryError -Djavax.net.ssl.trustStore=/etc/pps/trust/cacerts.p12 -Djavax.net.ssl.trustStorePassword=changeit")
+fi
+
 podman run -d --name pps-web --network pps-back --network pps-front \
+  "${TRUST_OPTS[@]}" \
   --memory 768m --pids-limit 300 --read-only --tmpfs /tmp --security-opt no-new-privileges --cap-drop ALL \
   -e PPS_DB_URL=jdbc:postgresql://pps-db:5432/pps -e PPS_DB_USER=pps_app \
   --secret pps_db_password,type=env,target=PPS_DB_PASSWORD \
@@ -67,7 +80,7 @@ podman run -d --name pps-web --network pps-back --network pps-front \
   -e PPS_EMBED_BASE=${PPS_EMBED_BASE-http://host.containers.internal:11434/v1} -e PPS_EMBED_MODEL=${PPS_EMBED_MODEL-bge-m3} -e PPS_LAWMCP_BASE=${PPS_LAWMCP_BASE-http://pps-lawmcp:8000} -e PPS_LAW_REFERER="$PPS_LAW_REFERER" \
   -e PPS_AGENCY_ORG=${PPS_AGENCY_ORG:-1230000} \
   -e PPS_LAW_RELAY_BASE=${PPS_LAW_RELAY_BASE-http://company.i-bricks.co.kr:40404/pps-industry} \
-  -e PPS_AGENCY_BASE=${PPS_AGENCY_BASE-$( [ -d "$ROOT/.dev-agency/venv" ] && echo http://host.containers.internal:8002 )} \
+  -e PPS_AGENCY_BASE=${PPS_AGENCY_BASE-$( [ -d "$ROOT/.dev-agency/venv" ] && { h="${AGENCY_HOST:-$(ipconfig 2>/dev/null | tr -d '\r' | grep -a 'IPv4' | grep -o '172\.[0-9.]*' | head -1)}"; echo "http://${h:-host.containers.internal}:8002"; } )} \
   -e PPS_LLM_BASE_URL=${PPS_LLM_BASE_URL:-http://host.containers.internal:11434/v1} -e PPS_LLM_MODEL=${PPS_LLM_MODEL:-qwen3:8b} -e PPS_OCR_MODEL=${PPS_OCR_MODEL-gemma4:12b} \
   -v "$ROOT/data:/srv/pps/import:ro" \
   localhost/pps-web:dev >/dev/null
