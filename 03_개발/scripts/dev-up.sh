@@ -80,4 +80,18 @@ podman run -d --name pps-proxy --network pps-front -p "$PPS_PORT:8443" \
 # 평가공정성 점검(개발 PC 는 fair-portal, 망 별칭 fair)이 만들어져 있으면 같이 켠다. 없으면 그 메뉴만 "연결할 수 없습니다"로 나온다.
 podman container exists fair-portal && podman start fair-portal >/dev/null || true
 
+# 기관특화 검색 서비스(호스트에서 도는 search-agency·워커·Qdrant). 실행 환경(.dev-agency/venv)이 있을 때만, 꺼져 있으면 켠다.
+# 켜져 있으면 건드리지 않는다. 같이 켜지 않으려면 PPS_SKIP_AGENCY=1.
+if [ "${PPS_SKIP_AGENCY:-0}" != 1 ] && [ -d "$ROOT/.dev-agency/venv" ]; then
+  AG="$ROOT/scripts/dev-agency.sh"
+  if bash "$AG" status 2>/dev/null | grep -q '"status":"ok"'; then
+    echo "기관특화 검색 서비스: 이미 켜져 있음"
+  else
+    bash "$AG" down >/dev/null 2>&1 || true          # 일부만 살아 있으면 겹쳐 뜨지 않게 내리고 다시 켠다
+    bash "$AG" up </dev/null >/dev/null 2>&1 || true
+    ok=0; for _ in $(seq 1 60); do bash "$AG" status 2>/dev/null | grep -q '"status":"ok"' && { ok=1; break; }; sleep 3; done
+    [ "$ok" = 1 ] && echo "기관특화 검색 서비스: 켬" || echo "기관특화 검색 서비스: 응답 없음 — $ROOT/.dev-agency/uvicorn.log 확인"
+  fi
+fi
+
 echo "기동 요청 완료. 상태 확인: podman ps --filter name=pps-   /  https://localhost:$PPS_PORT/pps-industry/"

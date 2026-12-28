@@ -11,7 +11,7 @@
 ## 쓰는 법 (Git Bash, Podman machine 실행 중)
 | 일 | 명령 |
 |---|---|
-| 빌드+기동 | `bash scripts/dev-up.sh` (첫 실행은 이미지 내려받기·Maven 빌드로 수 분) |
+| 빌드+기동 | `bash scripts/dev-up.sh` (첫 실행은 이미지 내려받기·Maven 빌드로 수 분. 기관특화 검색 서비스도 꺼져 있으면 같이 켠다) |
 | 종료 | `bash scripts/dev-down.sh` (`--purge`: DB·네트워크·비밀·이미지까지 삭제, `pps-*` 만) |
 | 종단 시험 | `bash scripts/smoke.sh` (시험 업종 9990 을 만들었다 지움. 끝나면 `--purge` 후 재기동 권장) |
 
