@@ -29,6 +29,9 @@ sed -i "s/@VERSION@/$VER/g" "$OUT/conf/pps.env.example"
 sed -i "s/\r$//" "$OUT"/systemd/*.service "$OUT"/scripts/*.sh "$OUT"/conf/pps.env.example "$OUT"/quadlet/*   # 서버는 줄 끝이 LF 여야 한다
 sed -i "s/@VERSION@/$VER/g" "$OUT"/quadlet/*.container
 # 초기 적재 데이터(원본에서 변환한 TSV 3개)는 별도 반입 대상이다. 같은 묶음에 넣되 재배포 금지.
+for f in industries history relation; do
+  [ -f "$ROOT/data/$f.tsv" ] || { echo "FATAL: data/$f.tsv 가 없다 — 초기 데이터 TSV 3개를 03_개발/data/ 에 넣고 다시 실행한다(없이 만들려면 PPS_ALLOW_EMPTY_IMPORT=1)" >&2; [ "${PPS_ALLOW_EMPTY_IMPORT:-0}" = "1" ] || exit 1; }
+done
 mkdir -p "$OUT/import" && cp "$ROOT"/data/*.tsv "$OUT/import/" 2>/dev/null || true
 
 ( cd "$OUT" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS )

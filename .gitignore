@@ -28,3 +28,4 @@ secret_key
 
 # 반입 묶음(이미지 tar·기준 데이터 포함) — 올리지 않는다
 03_개발/dist/pps-bundle-*/
+03_개발/dist/pps-bundle-*.zip

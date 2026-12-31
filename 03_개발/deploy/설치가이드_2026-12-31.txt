@@ -1,0 +1,209 @@
+====================================================================
+ G2B 업무지원 플랫폼 + 평가공정성 통합(7443) — 설치 핵심 가이드
+ 작성 2026-12-31 · 대상 묶음 pps-bundle-0.2.1 · 이 문서가 정본
+====================================================================
+※ 더 자세한 설명·막혔을 때 볼 것: 설치가이드_2026-12-27.txt
+   (그 문서의 버전 표기 0.2.0 은 전부 0.2.1 로 읽는다)
+※ INSTALL.md 와 quadlet/ 폴더는 예전 방식 참고용 — 이번 설치에서 쓰지 않는다.
+※ 서버 작업은 모두 root 로 직접 로그인(su/sudo 금지).
+   단계마다 "→" 가 기대 결과다. 다르면 다음 단계로 가지 말고 멈춘다.
+※ [7] 전환 전까지는 평가공정성(fair)에 아무 영향이 없다.
+
+--------------------------------------------------------------------
+[0] 반입물과 풀기
+--------------------------------------------------------------------
+  pps-bundle-0.2.1.zip 하나(약 0.6GB).
+  안: images/ 이미지 4개(tar) · systemd/ 유닛 4개 · scripts/ 전환·되돌리기
+      · conf/pps.env.example · import/ 초기 데이터 TSV 3개(포함됨) · SHA256SUMS · 설치 문서
+  서버로 옮겨 서버에서 직접 푼다(윈도우에서 풀었다 다시 올리지 않는다):
+      cd /root && unzip pps-bundle-0.2.1.zip
+
+--------------------------------------------------------------------
+[1] 사전 점검 (읽기만 한다 — 아무것도 바꾸지 않는다)
+--------------------------------------------------------------------
+  podman --version ; cat /etc/os-release | head -2
+  podman info | grep -i networkBackend
+      → netavark                ★cni 면 중단(컨테이너끼리 이름으로 못 찾는다)
+  rpm -q netavark aardvark-dns  → 1.6 이상 권장
+  systemctl is-active fair      → active
+  podman ps --format '{{.Names}} {{.Ports}}'
+      → 7443 을 연 컨테이너 확인. ★이름이 'fair' 가 아니어도 됨(전환 스크립트가 별칭을 붙인다)
+  grep -n -- '-p ' /etc/systemd/system/fair.service
+      → '-p ${FAIR_PORT}:7443 \' 줄이 있어야 함. 다르면 전환 전에 문의(스크립트는 안전 중단함)
+  grep FAIR_CERT_DIR /opt/fair/.env       → 인증서 폴더 경로
+  ls /opt/fair/scripts/snapshot.sh        → 있음(전환 전 백업용)
+  curl -ks -o /dev/null -w '%{http_code}\n' https://localhost:7443/healthz   → 200
+  ss -ltnp | grep -E ':(6443|7443)\b'
+      → 7443=fair, 6443 은 비어 있음(차 있으면 [3]에서 PPS_PUBLISH=127.0.0.1:6444 등으로)
+  getenforce ; df -h /var/lib/containers /srv   → 여유 5GB 이상
+  command -v unzip sha256sum curl               → 모두 있음
+
+--------------------------------------------------------------------
+[2] 묶음 검증 · 이미지 적재
+--------------------------------------------------------------------
+  cd /root/pps-bundle-0.2.1
+  sha256sum -c SHA256SUMS            → 모든 줄 OK (FAILED 있으면 전송 깨짐 — 다시 받기)
+  podman load -i images/postgres-16.tar
+  podman load -i images/pps-web-0.2.1.tar
+  podman load -i images/pps-proxy-0.2.1.tar
+  podman load -i images/pps-lawmcp-0.2.1.tar
+  podman images | grep -E 'pps-|postgres'   → 4개(0.2.1 / 16)
+
+--------------------------------------------------------------------
+[3] 폴더 · 설정 · 인증서
+--------------------------------------------------------------------
+  mkdir -p /srv/pps/conf /srv/pps/import /srv/pps/tls
+  cp conf/pps.env.example /srv/pps/conf/pps.env
+  cp import/*.tsv /srv/pps/import/ && ls -l /srv/pps/import   → TSV 3개
+
+  vi /srv/pps/conf/pps.env     ★첫 기동 전에 채운다(첫 기동 때 DB 에 저장되는 값이 있다)
+    PPS_LLM_BASE_URL=http://<내부 vLLM 호스트>:<포트>/v1   ← /v1 까지 꼭.
+    PPS_LLM_MODEL=<vLLM 이 서빙하는 모델 이름 그대로>
+        ※ 내부 LLM 이 아직 없으면 두 줄 비우지 말고 PPS_LLM_ENABLED=false 로.
+        ※ placeholder(<…>) 를 남겨 두고 기동하면 잘못된 값이 DB 프로필로 박힌다
+          (그때는 관리자 화면 > LLM 설정에서 고쳐야 함 — env 수정만으로 안 바뀜).
+    PPS_LAW_REFERER= 와 LAW_REFERER= 법제처에 등록한 이 서버 주소(같은 값)
+    PPS_EMBED_BASE= PPS_AGENCY_BASE= PPS_OCR_MODEL=   ← 당장 없으면 빈 값(그 기능만 꺼짐)
+    PPS_PUBLISH=127.0.0.1:6443 그대로([7]이 바꿈) · PPS_VERSION=0.2.1 그대로
+    ※ 비밀번호·키를 이 파일에 쓰지 않는다. PPS_LAW_RELAY_BASE 같은 개발용 변수를 추가하지 않는다.
+
+  인증서(지금 fair 가 쓰는 것을 입구에도 둔다):
+  cp <FAIR_CERT_DIR>/server.crt /srv/pps/tls/server.crt
+  cp <FAIR_CERT_DIR>/server.key /srv/pps/tls/server.key
+  chown 101:101 /srv/pps/tls/server.crt /srv/pps/tls/server.key
+  chmod 600 /srv/pps/tls/server.key      ※ 101 이 아니면 입구가 안 뜬다
+
+--------------------------------------------------------------------
+[4] 비밀 5개 등록 (값이 화면·기록에 남지 않게)
+--------------------------------------------------------------------
+  openssl rand -hex 24 | tr -d '\r\n' | podman secret create pps_db_password -
+  openssl rand -hex 32 | tr -d '\r\n' | podman secret create pps_secret_key -
+      ★pps_secret_key 값은 안전한 곳에 따로 보관한다 — DB 를 다른 서버로 복원할 때
+        같은 값이 없으면 저장된 법제처 인증값·LLM 키가 조용히 사라져 보인다.
+  openssl rand -hex 32 | tr -d '\r\n' | podman secret create pps_lawmcp_token -
+  openssl rand -hex 32 | tr -d '\r\n' | podman secret create pps_agency_jwt -
+      ※ 기관특화 검색을 쓸 때는 그쪽 secrets/jwt_secret.txt 와 같은 값이어야 한다(9-4).
+  read -rs PW ; printf %s "$PW" | podman secret create pps_bootstrap_password - ; unset PW
+      (read 를 치면 커서만 깜박인다 — 관리자 초기 비밀번호 12자 이상 입력 후 Enter)
+  podman secret ls   → 5개
+
+--------------------------------------------------------------------
+[5] 유닛 설치 · 기동 (아직 7443 은 건드리지 않는다)
+--------------------------------------------------------------------
+  cp systemd/pps-*.service /etc/systemd/system/
+  systemctl daemon-reload
+  systemctl enable pps-db pps-web pps-lawmcp pps-proxy
+  systemctl start pps-db pps-web pps-lawmcp pps-proxy
+  podman ps   → pps-db·pps-web·pps-lawmcp·pps-proxy 4개 + 기존 fair
+  실패 시: systemctl status pps-web --no-pager / podman logs --tail 50 pps-web
+    - "secret ... type=env" 오류 → Podman 판이 낮다. 중단하고 판 공유
+    - 입구가 바로 꺼짐 → 인증서 이름·권한([3]) 확인
+    - Permission denied → SELinux. getenforce 결과와 함께 문의
+
+--------------------------------------------------------------------
+[6] 플랫폼만 확인 (서버 안 6443)
+--------------------------------------------------------------------
+  curl -k -o /dev/null -w '%{http_code}\n' https://localhost:6443/pps-industry/login
+      → 200 (첫 기동 1~2분. 502 면 잠시 뒤 다시)
+  podman logs pps-web 2>&1 | grep '적재 대사'
+      → "활성 업종=2923 … 이력=2298 … 관계 이벤트=740 … 추가=465 … 삭제=275 → 불일치"
+      ★이번 TSV 는 2026-12-31 기준 최신본(신규 업종 7284 농촌공간정책지원기관 포함)이라
+        코드의 옛 기대값(2922·2297)보다 1건씩 많아 '불일치'로 찍히는 것이 정상이다.
+        2923 · 2298 · 740 숫자면 통과. 0 이거나 로그가 없으면 중단.
+  podman logs pps-web 2>&1 | grep '관리자 계정'   → "관리자 계정 1개를 만들었습니다"
+      (이 줄이 없고 '12자 이상' 경고가 있으면 [4]의 비밀번호가 짧은 것 — secret 재등록)
+  ★여기까지 이상 있으면 전환하지 않는다. 평가공정성은 그대로 7443 에서 돌고 있다.
+
+--------------------------------------------------------------------
+[7] 전환 ★여기서만 평가공정성이 몇 분 멈춘다 — 사용자에게 미리 알린다
+--------------------------------------------------------------------
+  bash /opt/fair/scripts/snapshot.sh        # 평가공정성 자료 백업(그쪽 절차)
+  cd /root/pps-bundle-0.2.1
+  bash scripts/cutover-7443.sh
+      → 마지막 줄 "완료." / 플랫폼 로그인 200 · 평가공정성 healthz 200
+  "FATAL: … 줄이 없다" → 아무것도 안 바뀐 것. grep -n -- '-p ' /etc/systemd/system/fair.service
+      결과를 가지고 문의한다.
+  "★확인 실패" → bash scripts/rollback-7443.sh  (fair 가 7443 을 되찾고, 플랫폼 자료는 유지)
+
+--------------------------------------------------------------------
+[8] 업무 PC 브라우저 확인
+--------------------------------------------------------------------
+  1) https://<서버>:7443/            → 플랫폼 메인
+  2) 메뉴 "평가공정성 점검"           → 기존 계정 로그인, 기존 자료 보임
+  3) https://<서버>:7443/app.html    → 예전 주소 그대로 열림
+  4) admin + [4]의 초기 비밀번호 로그인 → 즉시 비밀번호 변경
+
+====================================================================
+[9] 설치 뒤 설정과 기능 시험 — 하나씩 켜고, 하나씩 확인한다
+====================================================================
+ 9-1. 내부 vLLM(LLM) 연결 — 관리자 > LLM 설정
+   먼저 서버에서 직접:  curl http://<vLLM 호스트>:<포트>/v1/models
+       → 모델 이름 목록. 여기 나온 이름 그대로 프로필에 적는다.
+   화면에서: 프로필 '기본(환경 설정)' 확인 → [연결 시험].
+   안 될 때 순서대로:
+     ① 주소가 /v1 까지인가(클라이언트는 /chat/completions 만 뒤에 붙인다)
+     ② 모델 이름이 /v1/models 목록과 한 글자까지 같은가
+     ③ pps-web "컨테이너 안에서" 닿는 주소인가 — localhost 금지, 호스트/내부망 IP 로
+     ④ vLLM 이 system 역할·온도 0 요청을 받는가
+     ⑤ 응답이 빈 글이면(생각을 못 끄는 모델) 프로필 '추가 필드'에
+        {"chat_template_kwargs": {"enable_thinking": false}} 류를 넣어 본다(서빙 설정에 따라 다름).
+        외부 호환 API 가 특정 필드를 거부하면 추가 필드에 {"temperature": null} 처럼
+        null 을 주면 그 필드를 요청에서 뺀다.
+   기능 시험: 민원 Q&A 에서 "AI 답변 초안" 1건 생성.
+
+ 9-2. 법제처 연계 — 관리자 > 법제처 연계
+   OC(인증값)를 화면에서 입력(암호화 저장. env·secret 아님). '사용'은 아직 끈 채로.
+   연결 시험: 화면의 연결 시험 또는 법령조회에서 법령 이름 검색 1건.
+   안 될 때 메시지별:
+     "IP주소 및 도메인주소를 등록…" → 이 서버의 바깥 IP/도메인이 법제처에 미등록이거나
+         PPS_LAW_REFERER 가 등록 주소와 다름. 등록값 확인 후 pps.env 고치고 restart pps-web.
+     인증서(PKIX/SSL) 오류 → 서버 나가는 구간에 TLS 검사 장비가 있는 것. 문의(신뢰 저장소 추가 필요).
+     시간 초과 → 방화벽에서 www.law.go.kr:443 허용 확인.
+   성공하면: '사용' 켬(매일 06:00 수집 시작). 법령조회 > 법령 도구(MCP)도 검색 1건 확인.
+   참고: 법령 도구 중 세법 판례는 taxlaw.nts.go.kr, 생활법령은 open.easylaw.go.kr 로 나간다 —
+         방화벽이 막혀 있으면 "그 도구만" 실패하고 나머지는 정상이다.
+
+ 9-3. 임베딩(선택) — 뜻 기준 유사 탐색
+   내부에 OpenAI 호환 /v1/embeddings 서버(bge-m3)가 생기면:
+     pps.env 의 PPS_EMBED_BASE=<주소>/v1 채우고 systemctl restart pps-web
+   ※ 채팅용 vLLM 인스턴스 하나가 임베딩까지 겸하지 못한다 — 별도 인스턴스(--task embed)나 TEI 필요.
+   켠 뒤 첫 기동 때 업종 2,923건 벡터 생성(수 분 소요).
+   기능 시험: 법령 업무함 1단계 화면 상단 상태줄에 임베딩 동작 표시.
+
+ 9-4. 기관특화 검색(선택) — ★이 묶음에 없음, 별도 반입·설치
+   따로 준비할 것: search-agency 이미지 + qdrant 이미지 + 모델(bge-m3·리랭커 ONNX) + worker 기동.
+     (ai_pps GitLab 저장소. 운영 compose 는 외부 레지스트리 pull 전제라 폐쇄망에선
+      이미지 tar 반입 + systemd 방식으로 바꿔야 함. worker 를 빼면 색인이 영영 안 돈다.)
+   pps 쪽 연결: ① pps_agency_jwt secret = 그쪽 secrets/jwt_secret.txt 와 같은 값(32자 이상)
+     ② pps.env PPS_AGENCY_BASE = pps-web 컨테이너에서 닿는 주소(localhost 금지)
+     ③ systemctl restart pps-web
+   기능 시험: 관리자 > 공용 연계 설정에서 상태 확인 → 지식관리에서 자료 1건 등록·색인 →
+     기관 상담 질문 1건(근거 카드가 붙는지). 모델 없이(LITE) 띄우면 화면에 시험용 모드 표시가 남고,
+     나중에 모델을 넣으면 컬렉션을 지우고 재색인해야 한다 — 처음부터 실모델 권장.
+
+ 9-5. PDF 글자 인식 OCR(선택)
+   그림 입력을 받는 모델(gemma4 급)이 내부 vLLM 에 있으면 pps.env PPS_OCR_MODEL 에 이름 지정.
+   범정부(GOV) 프로필이 활성이면 OCR 은 차단된다(원문 그림 반출 금지 — 의도된 동작).
+   기능 시험: 깨지는 PDF 1건을 "AI 로 읽어서 등록" 체크로 올려 본다.
+
+====================================================================
+[10] 운영 주의 (요약)
+====================================================================
+  - pps-* 재기동은 반드시 systemctl 로. podman 명령으로 직접 재생성했다면
+    systemctl restart pps-proxy 를 함께(입구가 옛 주소를 보면 /pps-industry 가 502).
+  - 평가공정성을 새 판으로 교체하면 fair.service 가 덮어써진다
+    → 교체 뒤 bash /root/pps-bundle-0.2.1/scripts/cutover-7443.sh 를 한 번 더.
+  - 수정본 반영: 버전을 올릴 때는 pps-web·pps-proxy·pps-lawmcp tar 3개를 모두 적재
+    (하나만 올리면 나머지가 다음 재시작 때 기동 실패) → pps.env 의 PPS_VERSION 변경
+    → systemctl restart pps-web pps-lawmcp pps-proxy → 로그인 화면 200 확인.
+  - DB 백업(버전업 전 필수): podman exec pps-db pg_dump -U pps_app pps > /root/pps-$(date +%F).sql
+    복원하는 서버에는 같은 pps_secret_key 가 있어야 저장된 OC·LLM 키가 살아난다.
+  - smoke.sh(개발 시험용)는 운영 서버에서 돌리지 않는다(시험 데이터가 남고,
+    LLM 활성 프로필이 개발 주소로 바뀌며, SMOKE_LAW_ADMIN=1 이면 저장된 OC 가 지워진다).
+  - 전환 뒤 평가공정성 감사 기록에는 접속자 IP 대신 입구(프록시) 주소가 남는다
+    (그쪽 nginx 에 실제 IP 반영 설정이 들어간 새 판이 나올 때까지의 알려진 한계 — 운영 주체에 공지).
+  - 재부팅 뒤: podman ps 로 5개(fair 포함) 확인 + 브라우저로 두 화면 확인.
+  - 문제 발생 시 가져올 것(비밀값 제외):
+    podman ps -a / systemctl status pps-db pps-web pps-proxy fair --no-pager
+    podman logs --tail 50 <컨테이너> / grep -v -i 'password\|secret\|token\|key' /srv/pps/conf/pps.env
+====================================================================

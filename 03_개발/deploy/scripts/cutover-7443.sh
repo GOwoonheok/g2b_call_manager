@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 전환: 7443 을 평가공정성(fair)에서 통합 입구(pps-proxy)로 넘긴다. root 세션에서 실행한다(su/sudo 를 쓰지 않는다).
-#   하는 일  ① fair.service 사본을 남기고, 호스트 포트 줄(-p ${FAIR_PORT}:7443)을 플랫폼 망(--network pps-front)으로 바꿈
+#   하는 일  ① fair.service 사본을 남기고, 호스트 포트 줄(-p ${FAIR_PORT}:7443)을 플랫폼 망(--network pps-front --network-alias fair)으로 바꿈
+#            (별칭 fair: 입구 nginx 가 'fair' 라는 이름으로 찾으므로, 컨테이너 이름이 fair 가 아니어도 닿게 한다)
 #            ② fair 다시 띄움(자료는 그대로, 7443 을 놓음)  ③ 입구를 7443 으로 다시 띄움  ④ 확인
 #   되돌리기  rollback-7443.sh
 # 방화벽은 바꾸지 않는다(7443 은 이미 열려 있다).
@@ -21,7 +22,7 @@ if grep -q -- '--network pps-front' "$UNIT"; then
 else
   grep -qE '^[[:space:]]*-p \$\{FAIR_PORT\}:7443 \\$' "$UNIT" || die "fair.service 에 '-p \${FAIR_PORT}:7443 \\' 줄이 없다 — 손으로 확인한다(고치지 않았다)"
   cp -p "$UNIT" "$UNIT.bak-portal-$TS"
-  sed -i -E 's|^([[:space:]]*)-p \$\{FAIR_PORT\}:7443 \\$|\1--network pps-front \\|' "$UNIT"
+  sed -i -E 's|^([[:space:]]*)-p \$\{FAIR_PORT\}:7443 \\$|\1--network pps-front --network-alias fair \\|' "$UNIT"
   echo "[1] fair.service 수정(사본: $UNIT.bak-portal-$TS)"
 fi
 

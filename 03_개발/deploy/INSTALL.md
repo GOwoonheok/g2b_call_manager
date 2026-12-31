@@ -2,7 +2,7 @@
 
 > **평가공정성 점검과 합쳐 7443 으로 여는 설치는 `INSTALL-통합7443.md` 를 따른다**(root 의 systemd 방식, `systemd/`·`scripts/`). 이 문서는 플랫폼만 따로 설치하는 예전 방식이며, 아래 본문의 6443 은 그때의 포트다(Quadlet 유닛은 7443 으로 바뀌었다).
 
-> 이 묶음은 **개발 PC 에서만 시험**했다(Podman 6.2). 대상 서버(Rocky 8 + Podman 4.9 등)에서는 아직 실행해 보지 않았다. 아래 "서버 사전 점검"을 먼저 하고, 결과가 다르면 설계 문서 03 의 프로파일 R(rootful)을 쓴다.
+> 이 묶음은 **개발 PC 에서만 시험**했다(Podman 6.2). 대상 서버(Rocky 8 + Podman 4.9 등)에서는 아직 실행해 보지 않았다. 아래 "서버 사전 점검"을 먼저 하고, 결과가 다르면 rootful 방식(`INSTALL-통합7443.md`)을 쓴다.
 
 ## 묶음 만들기 (인터넷이 되는 PC 에서, 폐쇄망에 가져가기 전)
 ```
@@ -70,7 +70,7 @@ podman exec pps-lawmcp wget -q -O - http://127.0.0.1:8000/health          # {"st
 curl -k -o /dev/null -w '%{http_code}\n' https://localhost:6443/pps-industry/login     # 200
 journalctl --user -u pps-web | grep '적재 대사'    # 활성 2922 · 이력 2297 · 관계 740 일치
 ```
-- 모든 계정(admin·reviewer·approver·auditor·viewer)이 같은 초기 비밀번호로 만들어진다. **운영 전에 개별 계정으로 교체**한다(관리 화면은 아직 없음).
+- 초기 계정은 **admin 1개만** 만들어진다(같은 비밀번호의 기본 계정을 여럿 만들지 않음, CWE-1392). 나머지 계정은 admin 으로 로그인해 **관리자 > 사용자 관리(/admin/users)** 에서 만든다.
 - `/pps-industry/actuator/` 는 프록시에서 404 로 막혀 있다.
 
 ## 법령 MCP 서버(pps-lawmcp) 메모

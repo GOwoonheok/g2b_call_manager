@@ -70,7 +70,7 @@ chown 101:101 /srv/pps/tls/server.crt /srv/pps/tls/server.key ; chmod 600 /srv/p
 ## 4. 비밀 등록 (값을 파일·문서·셸 기록에 남기지 않는다)
 ```
 openssl rand -hex 24 | tr -d '\r\n' | podman secret create pps_db_password -
-printf %s '<초기-관리자-비밀번호 12자 이상>' | podman secret create pps_bootstrap_password -
+read -rs PW ; printf %s "$PW" | podman secret create pps_bootstrap_password - ; unset PW   # 초기 관리자 비밀번호 12자 이상. read 를 치면 커서만 깜박인다 — 비밀번호 입력 후 Enter(셸 기록에 안 남음)
 openssl rand -hex 32 | tr -d '\r\n' | podman secret create pps_secret_key -
 openssl rand -hex 32 | tr -d '\r\n' | podman secret create pps_lawmcp_token -
 openssl rand -hex 32 | tr -d '\r\n' | podman secret create pps_agency_jwt -     # 검색 서비스를 쓰면 그쪽 JWT 비밀과 같은 값으로
